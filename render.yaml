@@ -44,6 +44,8 @@ services:
         sync: false
 
       # Supabase Storage (imágenes del catálogo y showroom).
+      # SUPABASE_SERVICE_ROLE_KEY = secret key (sb_secret_...) del MISMO
+      # proyecto que SUPABASE_URL. No usar publishable/anon.
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_STORAGE_BUCKET
@@ -72,7 +74,9 @@ services:
     # Las NEXT_PUBLIC_* se inlinean en el build; Render las pasa como
     # build args automáticamente.
     envVars:
-      # URL pública de la API (https://sistema-gestion-api.onrender.com).
+      # URL pública real del Web Service de la API (p. ej.
+      # https://sistema-gestion-api-xxxx.onrender.com). Render puede agregar
+      # un sufijo si el nombre global ya está tomado: copiarla del dashboard.
       - key: NEXT_PUBLIC_API_URL
         sync: false
 

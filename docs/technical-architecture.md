@@ -86,6 +86,10 @@ Firebase UID → Usuario interno → Roles → Permisos → Autorización → En
   `SupabaseStorageService` (Infrastructure) con la API REST del bucket,
   usando `SUPABASE_URL` / `SUPABASE_STORAGE_BUCKET` /
   `SUPABASE_SERVICE_ROLE_KEY` del `.env` (nunca versionado).
+- Autenticación: la key viaja en el header `apikey`; sólo la
+  `service_role` legacy (JWT) se agrega también como
+  `Authorization: Bearer`. Las claves nuevas `sb_secret_...` no son JWT y
+  no deben enviarse como Bearer.
 - Validación de archivos: extensión, MIME, tamaño, autorización, ruta/eliminación y archivos huérfanos.
 - Lectura pública mediante URLs `/storage/v1/object/public/...`;
   errores de storage → ProblemDetails `Storage.Error` (503).

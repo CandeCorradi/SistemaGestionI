@@ -63,11 +63,54 @@ Se carga en Render como `ConnectionStrings__DefaultConnection`.
 
 ### 2.2 Storage
 
-1. Crear un bucket llamado `productos`.
+1. Crear un bucket llamado `productos` en el proyecto definitivo
+   (`qwhjpddlvfyzhmzpiwbm`).
 2. Marcarlo como **público**: la API expone las imágenes con
-   `/storage/v1/object/public/...` y no firma URLs.
-3. Copiar `Project URL` y la `service_role key` (Project Settings → API).
-   La `service_role key` es un secreto: solo va en Render.
+   `/storage/v1/object/public/...` y no firma URLs. Configurar en el
+   bucket **File size limit = 5 MB** y MIME permitidos
+   `image/jpeg,image/png,image/webp,image/gif` (el backend valida lo
+   mismo).
+3. Project Settings → **API Keys** → pestaña **Publishable and secret API
+   keys** → copiar la **secret key** (`sb_secret_...`).
+4. Cargar en Render `SUPABASE_URL`, `SUPABASE_STORAGE_BUCKET=productos` y
+   `SUPABASE_SERVICE_ROLE_KEY` (la secret key). La URL y la key deben ser
+   **del mismo proyecto**: una key de otro proyecto se rechaza con
+   401/400 (`Invalid Compact JWS` o `headers must have required property
+   'authorization'`).
+5. Guardar en Render para forzar el redeploy: la API lee estas variables
+   una sola vez al arrancar.
+
+> Las claves nuevas `sb_secret_...` **no son JWT**. La API las envía sólo
+> en el header `apikey`; si se mandan también en `Authorization: Bearer`,
+> Supabase intenta parsearlas como JWT y falla. La `service_role` legacy
+> sí es JWT y viaja en ambos headers (la implementación lo detecta sola).
+> No usar la publishable/anon key en el backend.
+
+#### Migración de imágenes existentes
+
+Si las imágenes están en un proyecto Supabase anterior, usar
+`scripts/copy-supabase-images.ps1`. Conserva el bucket y las rutas, no
+sobrescribe sin `-Force`, verifica SHA-256 y la URL pública, y no toca
+PostgreSQL:
+
+```powershell
+$env:SUPABASE_SOURCE_URL = 'https://<proyecto-anterior>.supabase.co'
+$env:SUPABASE_SOURCE_KEY = '<secret del proyecto anterior>'
+$env:SUPABASE_TARGET_URL = 'https://qwhjpddlvfyzhmzpiwbm.supabase.co'
+$env:SUPABASE_TARGET_KEY = '<secret del proyecto nuevo>'
+
+# Verificación sin escribir
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/copy-supabase-images.ps1 -DryRun
+
+# Copia real
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/copy-supabase-images.ps1
+
+Remove-Item Env:SUPABASE_SOURCE_KEY, Env:SUPABASE_TARGET_KEY
+```
+
+Las rutas por defecto son las tres de `productos/1/`. Si el destino ya
+tiene un objeto distinto en la misma ruta, el script falla (salvo
+`-Force`). Al terminar, comprobar que las URLs públicas devuelven 200.
 
 ---
 
@@ -151,9 +194,9 @@ al navegador.
 | `Firebase__ClientEmail` | Sí* | Alternativa a la anterior |
 | `Firebase__PrivateKey` | Sí* | Alternativa a la anterior |
 | `Firebase__StorageBucket` | No | Bucket de Firebase |
-| `SUPABASE_URL` | Sí | `https://<ref>.supabase.co` |
-| `SUPABASE_STORAGE_BUCKET` | Sí | `productos` |
-| `SUPABASE_SERVICE_ROLE_KEY` | Sí | Supabase → API |
+| `SUPABASE_URL` | Sí | `https://<ref>.supabase.co` (proyecto definitivo) |
+| `SUPABASE_STORAGE_BUCKET` | Sí | `productos` (público, límite 5 MB) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Sí | Settings → API Keys → **Secret key** (`sb_secret_...`) del mismo proyecto |
 | `Cors__AllowedOrigins__0` | Sí | URL del frontend |
 | `Gemini__ApiKey` | No | Google AI Studio |
 
@@ -267,6 +310,8 @@ Access-Control-Request-Method: GET
 | `auth/unauthorized-domain` | Dominio no autorizado | Agregar `*.onrender.com` en Firebase → Authorized domains |
 | Error CORS en el navegador | Origen distinto o con barra final | `Cors__AllowedOrigins__0` exacto y redeploy de la API |
 | El frontend llama a `localhost:7100` | `NEXT_PUBLIC_API_URL` ausente en el build | Cargar la variable y hacer *Clear build cache & deploy* |
-| Imágenes 404 | Bucket privado o mal nombrado | Bucket `productos` público y `SUPABASE_STORAGE_BUCKET` correcto |
+| Imágenes 404 | Bucket privado, mal nombrado o imágenes no copiadas | Bucket `productos` público, `SUPABASE_STORAGE_BUCKET` correcto y `scripts/copy-supabase-images.ps1` ejecutado |
+| Storage 400/401 (`Invalid Compact JWS`, `authorization`) | La key no pertenece al proyecto de `SUPABASE_URL`, o es publishable/anon | Cargar la **secret key** del proyecto correcto y redeploy de la API |
+| Storage 404 al subir | Bucket inexistente en el proyecto de la URL | Crear `productos` en ese proyecto |
 | Migraciones fallan al arrancar | Cadena con Transaction pooler | Usar Session pooler (5432) |
 | El panel no muestra opciones | Usuario con rol `Cliente` | Actualizar `RolId = 1` (§6) |

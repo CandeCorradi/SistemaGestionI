@@ -489,7 +489,10 @@ The system SHOULD generate notifications for:
 Images MUST be stored in Supabase Storage (project decision replacing
 Firebase Storage — AGENTS.md §3.6). The bucket and credentials are
 configured with the `SUPABASE_URL`, `SUPABASE_STORAGE_BUCKET` and
-`SUPABASE_SERVICE_ROLE_KEY` environment variables; the service role key
+`SUPABASE_SERVICE_ROLE_KEY` environment variables; the key MUST be the
+**secret key** of the same project as `SUPABASE_URL` (the legacy
+`service_role` JWT is also accepted). It is sent in the `apikey` header;
+only legacy JWT keys are also sent as `Authorization: Bearer`. The key
 MUST NOT leave the backend. Public read access uses the bucket's public
 object URLs.
 

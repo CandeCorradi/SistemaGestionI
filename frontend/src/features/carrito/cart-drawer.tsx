@@ -15,6 +15,7 @@ import { useCart } from '@/features/carrito/cart-provider';
 import { requestQuote } from '@/services/portal';
 import { ApiError } from '@/services/api-client';
 import { AppAlert } from '@/components/ui/app-alert';
+import { StorageImage } from '@/components/ui/storage-image';
 
 export function CartDrawer() {
   const router = useRouter();
@@ -141,22 +142,20 @@ export function CartDrawer() {
                   key={item.id}
                   className="list-group-item px-0 d-flex align-items-center gap-3"
                 >
-                  {item.imagenUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- URL pública del storage
-                    <img
-                      src={item.imagenUrl}
-                      alt={item.nombre}
-                      className="rounded object-fit-cover"
-                      style={{ width: '4rem', height: '4rem' }}
-                    />
-                  ) : (
-                    <div
-                      className="rounded bg-secondary-subtle d-flex align-items-center justify-content-center"
-                      style={{ width: '4rem', height: '4rem' }}
-                    >
-                      <i className="bi bi-image text-secondary" aria-hidden="true" />
-                    </div>
-                  )}
+                  <StorageImage
+                    src={item.imagenUrl}
+                    alt={item.nombre}
+                    className="rounded object-fit-cover"
+                    style={{ width: '4rem', height: '4rem' }}
+                    fallback={
+                      <div
+                        className="rounded bg-secondary-subtle d-flex align-items-center justify-content-center"
+                        style={{ width: '4rem', height: '4rem' }}
+                      >
+                        <i className="bi bi-image text-secondary" aria-hidden="true" />
+                      </div>
+                    }
+                  />
                   <div className="flex-grow-1">
                     <div className="fw-semibold small">{item.nombre}</div>
                     <div className="text-muted small">

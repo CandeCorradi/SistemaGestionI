@@ -18,6 +18,8 @@ import { AppAlert } from '@/components/ui/app-alert';
 import { EmptyState } from '@/components/ui/empty-state';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { Pagination } from '@/components/ui/pagination';
+import { StorageImage } from '@/components/ui/storage-image';
+import { PublicPageHeader } from '@/components/layout/public-page-header';
 
 export default function CatalogoPage() {
   const [tipo, setTipo] = useState<TipoProducto | undefined>(undefined);
@@ -43,12 +45,10 @@ export default function CatalogoPage() {
 
   return (
     <>
-      <div className="mb-4">
-        <h1 className="h4 mb-1">Catálogo</h1>
-        <p className="text-muted mb-0 small">
-          {list.totalItems} producto{list.totalItems === 1 ? '' : 's'} para descubrir
-        </p>
-      </div>
+      <PublicPageHeader
+        title="Catálogo"
+        subtitle={`${list.totalItems} producto${list.totalItems === 1 ? '' : 's'} para descubrir`}
+      />
 
       <PanelCard
         title="Productos"
@@ -113,23 +113,20 @@ export default function CatalogoPage() {
                     href={`/catalogo/${item.id}`}
                     className="card h-100 text-decoration-none border"
                   >
-                    {item.imagenUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- URL pública del storage
-                      <img
-                        src={item.imagenUrl}
-                        alt={item.nombre}
-                        className="card-img-top object-fit-cover"
-                        style={{ height: '12rem' }}
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div
-                        className="card-img-top bg-secondary-subtle d-flex align-items-center justify-content-center"
-                        style={{ height: '12rem' }}
-                      >
-                        <i className="bi bi-image fs-1 text-secondary" aria-hidden="true" />
-                      </div>
-                    )}
+                    <StorageImage
+                      src={item.imagenUrl}
+                      alt={item.nombre}
+                      className="card-img-top object-fit-cover"
+                      style={{ height: '12rem' }}
+                      fallback={
+                        <div
+                          className="card-img-top bg-secondary-subtle d-flex align-items-center justify-content-center"
+                          style={{ height: '12rem' }}
+                        >
+                          <i className="bi bi-image fs-1 text-secondary" aria-hidden="true" />
+                        </div>
+                      }
+                    />
                     <div className="card-body">
                       <div className="d-flex justify-content-between align-items-start gap-2">
                         <span className="fw-semibold text-dark">{item.nombre}</span>

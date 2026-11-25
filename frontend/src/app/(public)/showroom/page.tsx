@@ -19,6 +19,8 @@ import { AppAlert } from '@/components/ui/app-alert';
 import { EmptyState } from '@/components/ui/empty-state';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { Pagination } from '@/components/ui/pagination';
+import { StorageImage } from '@/components/ui/storage-image';
+import { PublicPageHeader } from '@/components/layout/public-page-header';
 
 export default function ShowroomPage() {
   const [categoria, setCategoria] = useState('');
@@ -79,12 +81,10 @@ export default function ShowroomPage() {
 
   return (
     <>
-      <div className="mb-4">
-        <h1 className="h4 mb-1">Trabajos realizados</h1>
-        <p className="text-muted mb-0 small">
-          {list.totalItems} obra{list.totalItems === 1 ? '' : 's'} de nuestra vidriera
-        </p>
-      </div>
+      <PublicPageHeader
+        title="Trabajos realizados"
+        subtitle={`${list.totalItems} obra${list.totalItems === 1 ? '' : 's'} de nuestra vidriera`}
+      />
 
       <PanelCard
         title="Obras"
@@ -140,23 +140,20 @@ export default function ShowroomPage() {
                 <div className="col-6 col-md-4 col-lg-3" key={item.id}>
                   <div className="card h-100 border">
                     <Link href={`/showroom/${item.id}`} className="text-decoration-none">
-                      {item.imagenUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- URL pública del storage
-                        <img
-                          src={item.imagenUrl}
-                          alt={item.nombre}
-                          className="card-img-top object-fit-cover"
-                          style={{ height: '12rem' }}
-                          loading="lazy"
-                        />
-                      ) : (
-                        <div
-                          className="card-img-top bg-secondary-subtle d-flex align-items-center justify-content-center"
-                          style={{ height: '12rem' }}
-                        >
-                          <i className="bi bi-image fs-1 text-secondary" aria-hidden="true" />
-                        </div>
-                      )}
+                      <StorageImage
+                        src={item.imagenUrl}
+                        alt={item.nombre}
+                        className="card-img-top object-fit-cover"
+                        style={{ height: '12rem' }}
+                        fallback={
+                          <div
+                            className="card-img-top bg-secondary-subtle d-flex align-items-center justify-content-center"
+                            style={{ height: '12rem' }}
+                          >
+                            <i className="bi bi-image fs-1 text-secondary" aria-hidden="true" />
+                          </div>
+                        }
+                      />
                     </Link>
                     <div className="card-body d-flex flex-column">
                       <Link href={`/showroom/${item.id}`} className="text-decoration-none">

@@ -65,3 +65,33 @@ body {
 .table > :not(caption) > * > * {
   padding: 0.75rem 1rem;
 }
+
+/*
+ * Encabezado clickeable de las secciones públicas (Catálogo y Showroom).
+ * Mantiene la tipografía de Bootstrap y agrega una señal sutil de que el
+ * bloque completo navega al Dashboard.
+ */
+.dashboard-banner {
+  border: 1px solid var(--bs-border-color-translucent);
+  background-color: #ffffff;
+  transition:
+    background-color 0.15s ease-in-out,
+    border-color 0.15s ease-in-out,
+    box-shadow 0.15s ease-in-out;
+}
+
+.dashboard-banner:hover,
+.dashboard-banner:focus-visible {
+  background-color: var(--bs-tertiary-bg);
+  border-color: var(--bs-secondary-border-subtle);
+  box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+}
+
+.dashboard-banner:hover h1 {
+  color: var(--bs-primary);
+}
+
+.dashboard-banner:focus-visible {
+  outline: 3px solid rgba(13, 110, 253, 0.35);
+  outline-offset: 2px;
+}

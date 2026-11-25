@@ -324,6 +324,16 @@ exclude internal fields (cost, numeric stock, supplier, active flag);
 availability is the boolean `disponible` (BR-004). Inactive or unknown
 products respond `404`.
 
+Both public sections (`/catalogo` and `/showroom`) share a page header with
+a **← Dashboard** button and a clickable banner. Both use `next/link`, so
+they navigate on the client without a full reload; route protection is
+unchanged (`/dashboard` still goes through the admin layout guard, which
+redirects anonymous users to `/login` and `Cliente` accounts to `/portal`).
+Cover and gallery images render through `StorageImage`, which falls back to
+the section placeholder when the public URL is empty or the object returns
+an error (for example, after moving the Supabase project) instead of
+showing the browser's broken-image icon.
+
 Finished furniture available for display MUST be represented in the showroom.
 
 The administrative dashboard MUST provide visibility over showroom/finished-furniture stock.

@@ -17,6 +17,7 @@ import type { ShowroomTrabajo } from '@/types/api';
 import { PanelCard } from '@/components/ui/cards';
 import { AppAlert } from '@/components/ui/app-alert';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
+import { StorageImage } from '@/components/ui/storage-image';
 
 export default function ShowroomDetailPage() {
   const params = useParams<{ id: string }>();
@@ -132,25 +133,28 @@ export default function ShowroomDetailPage() {
       <div className="row g-4">
         <div className="col-lg-7">
           <PanelCard title="Galería">
-            {imagenPrincipal ? (
-              // eslint-disable-next-line @next/next/no-img-element -- URL pública del storage
-              <img
-                src={imagenPrincipal.url}
-                alt={`${trabajo.nombre} · imagen ${imagenPrincipal.orden + 1}`}
-                className="img-fluid rounded border w-100 object-fit-cover"
-                style={{ maxHeight: '26rem' }}
-              />
-            ) : (
-              <div
-                className="rounded border bg-secondary-subtle d-flex align-items-center justify-content-center w-100"
-                style={{ height: '18rem' }}
-              >
-                <div className="text-center text-secondary">
-                  <i className="bi bi-image fs-1" aria-hidden="true" />
-                  <div className="small">Sin imágenes</div>
+            <StorageImage
+              src={imagenPrincipal?.url}
+              alt={
+                imagenPrincipal
+                  ? `${trabajo.nombre} · imagen ${imagenPrincipal.orden + 1}`
+                  : trabajo.nombre
+              }
+              className="img-fluid rounded border w-100 object-fit-cover"
+              style={{ maxHeight: '26rem' }}
+              loading="eager"
+              fallback={
+                <div
+                  className="rounded border bg-secondary-subtle d-flex align-items-center justify-content-center w-100"
+                  style={{ height: '18rem' }}
+                >
+                  <div className="text-center text-secondary">
+                    <i className="bi bi-image fs-1" aria-hidden="true" />
+                    <div className="small">Sin imágenes</div>
+                  </div>
                 </div>
-              </div>
-            )}
+              }
+            />
 
             {imagenes.length > 1 ? (
               <div className="d-flex flex-wrap gap-2 mt-3">
@@ -162,13 +166,19 @@ export default function ShowroomDetailPage() {
                     title={`Imagen ${index + 1}`}
                     onClick={() => setMainIndex(index)}
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element -- URL pública del storage */}
-                    <img
+                    <StorageImage
                       src={imagen.url}
                       alt={`Miniatura ${index + 1}`}
                       className="rounded object-fit-cover"
                       style={{ width: '4.5rem', height: '4.5rem' }}
-                      loading="lazy"
+                      fallback={
+                        <span
+                          className="rounded bg-secondary-subtle d-inline-flex align-items-center justify-content-center"
+                          style={{ width: '4.5rem', height: '4.5rem' }}
+                        >
+                          <i className="bi bi-image text-secondary" aria-hidden="true" />
+                        </span>
+                      }
                     />
                   </button>
                 ))}

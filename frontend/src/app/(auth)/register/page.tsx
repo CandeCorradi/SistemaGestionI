@@ -22,7 +22,7 @@ const MIN_PASSWORD_LENGTH = 6;
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { configured, firebaseUser, profile, account, profileLoading, login, loginWithGoogle } =
+  const { configured, firebaseUser, profile, account, profileLoading, login, loginWithGoogle, error: profileError } =
     useAuth();
 
   const [nombre, setNombre] = useState('');
@@ -153,6 +153,12 @@ export default function RegisterPage() {
               <AppAlert variant="warning" title="Firebase sin configurar">
                 Completá las claves <code>NEXT_PUBLIC_FIREBASE_*</code> en{' '}
                 <code>frontend/.env.local</code> para habilitar el registro.
+              </AppAlert>
+            ) : null}
+
+            {profileError ? (
+              <AppAlert variant="warning" title="Aviso">
+                {profileError}
               </AppAlert>
             ) : null}
 

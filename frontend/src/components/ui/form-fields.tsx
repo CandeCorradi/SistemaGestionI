@@ -92,6 +92,7 @@ interface AppSelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, '
   options: SelectOption[];
   error?: string | null;
   placeholder?: string;
+  hint?: string;
 }
 
 /** Select con label y opción por defecto. */
@@ -101,12 +102,13 @@ export function AppSelect({
   options,
   error,
   placeholder,
+  hint,
   required,
   ...rest
 }: AppSelectProps) {
   const id = `field-${name}`;
   return (
-    <FieldShell label={label} htmlFor={id} error={error} required={required}>
+    <FieldShell label={label} htmlFor={id} error={error} required={required} hint={hint}>
       <select
         id={id}
         name={name}

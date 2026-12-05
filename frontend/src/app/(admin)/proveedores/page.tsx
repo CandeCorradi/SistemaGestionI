@@ -6,9 +6,10 @@
  */
 
 import { useCallback, useState } from 'react';
+import Link from 'next/link';
 import { useAuth } from '@/features/auth/auth-provider';
 import { ProveedorFormModal } from '@/features/proveedores/proveedor-form-modal';
-import { deactivateProveedor, getProveedor, listProveedores } from '@/services/proveedores';
+import { deactivateProveedor, getProveedor, listProveedores, updateProveedor } from '@/services/proveedores';
 import { usePagedList, type PagedQuery } from '@/hooks/usePagedList';
 import type { Proveedor, ProveedorList } from '@/types/api';
 import { PanelCard } from '@/components/ui/cards';
@@ -38,6 +39,7 @@ export default function ProveedoresPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Proveedor | null>(null);
   const [confirmTarget, setConfirmTarget] = useState<ProveedorList | null>(null);
+  const [reactivateTarget, setReactivateTarget] = useState<ProveedorList | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -78,6 +80,24 @@ export default function ProveedoresPage() {
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'No se pudo desactivar el proveedor.');
       setConfirmTarget(null);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function confirmReactivate() {
+    if (!reactivateTarget) {
+      return;
+    }
+    setSaving(true);
+    setActionError(null);
+    try {
+      await updateProveedor(reactivateTarget.id, { activo: true });
+      setReactivateTarget(null);
+      list.reload();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'No se pudo reactivar el proveedor.');
+      setReactivateTarget(null);
     } finally {
       setSaving(false);
     }
@@ -174,7 +194,12 @@ export default function ProveedoresPage() {
                   header: 'Proveedor',
                   render: (row: ProveedorList) => (
                     <>
-                      <div className="fw-semibold">{row.nombre}</div>
+                      <Link
+                        href={`/proveedores/${row.id}`}
+                        className="fw-semibold text-decoration-none"
+                      >
+                        {row.nombre}
+                      </Link>
                       <div className="small text-muted">{row.contacto ?? 'Sin contacto'}</div>
                     </>
                   ),
@@ -193,6 +218,13 @@ export default function ProveedoresPage() {
               rowKey={(row) => row.id}
               actions={(row) => (
                 <div className="btn-group btn-group-sm">
+                  <Link
+                    href={`/proveedores/${row.id}`}
+                    className="btn btn-outline-secondary"
+                    title="Ver ficha y cuenta corriente"
+                  >
+                    <i className="bi bi-eye" aria-hidden="true" />
+                  </Link>
                   {can('PROVEEDORES_UPDATE') ? (
                     <button
                       type="button"
@@ -211,6 +243,16 @@ export default function ProveedoresPage() {
                       onClick={() => setConfirmTarget(row)}
                     >
                       <i className="bi bi-x-octagon" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                  {can('PROVEEDORES_UPDATE') && !row.activo ? (
+                    <button
+                      type="button"
+                      className="btn btn-outline-success"
+                      title="Reactivar"
+                      onClick={() => setReactivateTarget(row)}
+                    >
+                      <i className="bi bi-arrow-counterclockwise" aria-hidden="true" />
                     </button>
                   ) : null}
                 </div>
@@ -251,6 +293,20 @@ export default function ProveedoresPage() {
         loading={saving}
         onConfirm={() => void confirmDeactivate()}
         onCancel={() => setConfirmTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={reactivateTarget !== null}
+        title="Reactivar proveedor"
+        message={
+          reactivateTarget
+            ? `"${reactivateTarget.nombre}" volverá a estar activo y podrá asociarse a productos y compras.`
+            : ''
+        }
+        confirmLabel="Reactivar"
+        loading={saving}
+        onConfirm={() => void confirmReactivate()}
+        onCancel={() => setReactivateTarget(null)}
       />
     </>
   );

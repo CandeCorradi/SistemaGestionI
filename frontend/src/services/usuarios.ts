@@ -19,6 +19,7 @@ export function listUsuarios(
       page: params.page,
       pageSize: params.pageSize,
       search: params.search,
+      active: params.active,
     },
     signal,
   });

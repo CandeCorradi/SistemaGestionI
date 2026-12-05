@@ -7,10 +7,14 @@
  */
 
 import Link from 'next/link';
+import { useAuth } from '@/features/auth/auth-provider';
+import { getPublicEntry } from '@/features/auth/public-entry';
 import { useCart } from '@/features/carrito/cart-provider';
 
 export function PublicNav() {
   const { count, openCart } = useCart();
+  const { account, initializing } = useAuth();
+  const entry = getPublicEntry(account);
 
   return (
     <nav className="navbar navbar-expand-lg navbar-light bg-white border-bottom">
@@ -41,10 +45,17 @@ export function PublicNav() {
               </span>
             ) : null}
           </button>
-          <Link href="/portal" className="btn btn-outline-primary btn-sm">
-            <i className="bi bi-person me-1" aria-hidden="true" />
-            Mi cuenta
-          </Link>
+          {initializing ? (
+            <span className="btn btn-outline-primary btn-sm disabled" aria-hidden="true">
+              <i className="bi bi-person me-1" aria-hidden="true" />
+              ...
+            </span>
+          ) : (
+            <Link href={entry.href} className="btn btn-outline-primary btn-sm">
+              <i className={`bi ${entry.icon} me-1`} aria-hidden="true" />
+              {entry.label}
+            </Link>
+          )}
         </div>
       </div>
     </nav>

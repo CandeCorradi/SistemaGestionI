@@ -12,7 +12,7 @@ public sealed class PermisosTests
     [Fact]
     public void Catalogo_HasStableIds_AndUniqueCodes()
     {
-        Assert.Equal(41, Permisos.Catalogo.Count);
+        Assert.Equal(50, Permisos.Catalogo.Count);
         Assert.Equal(Permisos.Catalogo.Count, Permisos.Catalogo.Select(p => p.Id).Distinct().Count());
         Assert.Equal(Permisos.Catalogo.Count, Permisos.Catalogo.Select(p => p.Codigo).Distinct().Count());
         Assert.All(Permisos.Catalogo, p => Assert.True(p.Id > 0));
@@ -48,6 +48,15 @@ public sealed class PermisosTests
     [InlineData(Permisos.TrabajosCreate)]
     [InlineData(Permisos.TrabajosUpdate)]
     [InlineData(Permisos.TrabajosDelete)]
+    [InlineData(Permisos.ComprasView)]
+    [InlineData(Permisos.ComprasCreate)]
+    [InlineData(Permisos.ComprasUpdate)]
+    [InlineData(Permisos.ComprasConfirm)]
+    [InlineData(Permisos.ComprasReceive)]
+    [InlineData(Permisos.ComprasCancel)]
+    [InlineData(Permisos.ProveedoresPagosView)]
+    [InlineData(Permisos.ProveedoresPagosCreate)]
+    [InlineData(Permisos.ProveedoresPagosCancel)]
     public void Constants_BelongToCatalog(string codigo)
         => Assert.Contains(codigo, Permisos.Todos);
 
@@ -71,6 +80,7 @@ public sealed class PermisosTests
         Assert.Contains("USUARIOS", prefijos);
         Assert.Contains("ROLES", prefijos);
         Assert.Contains("TRABAJOS", prefijos);
+        Assert.Contains("COMPRAS", prefijos);
     }
 }
 

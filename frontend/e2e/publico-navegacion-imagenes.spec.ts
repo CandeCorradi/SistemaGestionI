@@ -3,12 +3,13 @@ import { expect, test, type Page } from '@playwright/test';
 /**
  * Catálogo y Showroom públicos (AGENTS.md §9/§23, BR-100).
  *
- * Cubre dos regresiones concretas:
+ * Cubre las regresiones de la entrada pública:
  *  1. Una imagen del storage que responde 404 no debe dejar el ícono roto
  *     del navegador: cae al placeholder de la sección.
- *  2. El botón ← y el banner del encabezado navegan al Dashboard con
- *     `next/link` (sin recarga completa) y la guarda de sesión sigue
- *     activa.
+ *  2. La raíz lleva al catálogo y el encabezado ofrece «Ingresar» al
+ *     visitante anónimo (nunca un acceso directo al panel).
+ *  3. Agregar al carrito sin sesión redirige al login y conserva la
+ *     intención para retomarla después del ingreso.
  *
  * La API se intercepta con `page.route`, así el test no depende de
  * PostgreSQL ni de que el proyecto de Supabase tenga objetos cargados.
@@ -123,41 +124,32 @@ test.describe('Catálogo público', () => {
     await expect(brokenCard.getByRole('img', { name: 'Silla sin foto' })).toBeVisible();
   });
 
-  test('el botón ← y el banner navegan al Dashboard sin recarga completa', async ({
-    page,
-  }) => {
-    await page.goto('/catalogo');
+  test('la raíz lleva al catálogo público sin pasar por el login', async ({ page }) => {
+    await page.goto('/');
 
-    const back = page.getByRole('link', { name: 'Volver al dashboard' });
-    await expect(back).toBeVisible();
-    await expect(back).toHaveAttribute('href', '/dashboard');
-
-    const banner = page.getByRole('link', { name: /Catálogo\. Ir al dashboard/ });
-    await expect(banner).toBeVisible();
-    await expect(banner).toHaveAttribute('href', '/dashboard');
+    await expect(page).toHaveURL(/\/catalogo$/);
     await expect(
       page.getByRole('heading', { level: 1, name: 'Catálogo' })
     ).toBeVisible();
-
-    // Marca en memoria: si el click recargara el documento, se perdería.
-    await page.evaluate(() => {
-      (window as unknown as { __sgClientNav?: number }).__sgClientNav = 42;
-    });
-
-    await banner.click();
-    // La guarda del layout administrativo decide: dashboard o login.
-    await expect(page).toHaveURL(/\/(dashboard|login)/, { timeout: 20_000 });
-
-    const marker = await page.evaluate(
-      () => (window as unknown as { __sgClientNav?: number }).__sgClientNav
-    );
-    expect(marker).toBe(42);
   });
 
-  test('el botón ← conserva la protección de rutas del panel', async ({ page }) => {
+  test('el encabezado público ofrece Ingresar al visitante anónimo', async ({ page }) => {
     await page.goto('/catalogo');
-    await page.getByRole('link', { name: 'Volver al dashboard' }).click();
-    await expect(page).toHaveURL(/\/(dashboard|login)/, { timeout: 20_000 });
+
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Catálogo' })
+    ).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Volver al inicio' })).toHaveAttribute(
+      'href',
+      '/'
+    );
+
+    const ingresar = page.getByRole('link', { name: 'Ingresar' }).first();
+    await expect(ingresar).toBeVisible();
+    await expect(ingresar).toHaveAttribute('href', '/login');
+
+    // El visitante anónimo no recibe un acceso directo al panel.
+    await expect(page.getByRole('link', { name: /Ir al panel/ })).toHaveCount(0);
   });
 });
 
@@ -173,7 +165,7 @@ test.describe('Showroom público', () => {
     );
   });
 
-  test('muestra la portada y el encabezado navega al Dashboard', async ({ page }) => {
+  test('muestra la portada y el encabezado público', async ({ page }) => {
     await page.goto('/showroom');
 
     await expect(
@@ -190,11 +182,33 @@ test.describe('Showroom público', () => {
     const sinFoto = page.getByRole('link', { name: /Biblioteca sin foto/ }).first();
     await expect(sinFoto.locator('img')).toHaveCount(0);
 
+    await expect(page.getByRole('link', { name: 'Volver al inicio' })).toHaveAttribute(
+      'href',
+      '/'
+    );
     await expect(
-      page.getByRole('link', { name: 'Volver al dashboard' })
-    ).toHaveAttribute('href', '/dashboard');
-    await expect(
-      page.getByRole('link', { name: /Trabajos realizados\. Ir al dashboard/ })
-    ).toHaveAttribute('href', '/dashboard');
+      page.getByRole('link', { name: 'Ingresar' }).first()
+    ).toHaveAttribute('href', '/login');
+  });
+
+  test('agregar al carrito sin sesión redirige al login y conserva la intención', async ({
+    page,
+  }) => {
+    await page.goto('/showroom');
+
+    // Espera a que Firebase resuelva la sesión: el CTA sólo aparece después.
+    await expect(page.getByRole('link', { name: 'Ingresar' }).first()).toBeVisible();
+
+    await page.getByRole('button', { name: 'Agregar al carrito' }).first().click();
+
+    await expect(page).toHaveURL(/\/login\?redirect=%2Fshowroom/);
+
+    const pending = await page.evaluate(() =>
+      window.localStorage.getItem('sg-cart-pending-v1')
+    );
+    expect(pending).toContain('Placard a medida');
+
+    // La selección confirmada sigue vacía hasta completar el ingreso.
+    expect(await page.evaluate(() => window.localStorage.getItem('sg-cart-v1'))).toBeNull();
   });
 });

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using SistemaGestion.Application.Abstractions;
 using SistemaGestion.Application.Clientes.Dtos;
 using SistemaGestion.Domain.Entities;
@@ -22,9 +23,14 @@ public sealed class ClientesService
 
     private readonly IClienteRepository _repository;
 
-    public ClientesService(IClienteRepository repository)
+    private readonly ILogger<ClientesService>? _logger;
+
+    public ClientesService(
+        IClienteRepository repository,
+        ILogger<ClientesService>? logger = null)
     {
         _repository = repository;
+        _logger = logger;
     }
 
     public async Task<Result<PagedResult<ClienteListDto>>> GetListAsync(
@@ -138,6 +144,8 @@ public sealed class ClientesService
             }
         }
 
+        var wasActive = cliente.Activo;
+
         try
         {
             cliente.Actualizar(
@@ -156,6 +164,13 @@ public sealed class ClientesService
         }
 
         await _repository.UpdateAsync(cliente, cancellationToken);
+
+        if (!wasActive && cliente.Activo)
+        {
+            _logger?.LogInformation(
+                "CLIENT_REACTIVATED: cliente {ClienteId} reactivado.",
+                cliente.Id);
+        }
 
         return ClienteDto.From(cliente);
     }

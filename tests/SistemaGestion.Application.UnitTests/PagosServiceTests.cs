@@ -437,7 +437,7 @@ public sealed class PagosServiceTests
         public Task<Usuario?> GetByFirebaseUidAsync(string firebaseUid, CancellationToken cancellationToken = default)
             => Task.FromResult(PorUid.GetValueOrDefault(firebaseUid));
 
-        public Task<PagedResult<Usuario>> GetPagedAsync(int page, int pageSize, string? search, CancellationToken cancellationToken = default)
+        public Task<PagedResult<Usuario>> GetPagedAsync(int page, int pageSize, string? search, bool? activo = null, CancellationToken cancellationToken = default)
             => Task.FromResult(new PagedResult<Usuario>());
 
         public Task<Usuario?> GetByIdAsync(int id, CancellationToken cancellationToken = default)

@@ -1,4 +1,4 @@
-﻿using SistemaGestion.Application.Abstractions;
+using SistemaGestion.Application.Abstractions;
 using SistemaGestion.Application.Dashboard;
 using SistemaGestion.Domain.Common;
 using SistemaGestion.Domain.Enums;
@@ -258,7 +258,7 @@ public sealed class DashboardServiceTests
         }
 
         public Task<PagedResult<Domain.Entities.Usuario>> GetPagedAsync(
-            int page, int pageSize, string? search, CancellationToken cancellationToken = default)
+            int page, int pageSize, string? search, bool? activo = null, CancellationToken cancellationToken = default)
             => throw new NotSupportedException();
 
         public Task<Domain.Entities.Usuario?> GetByIdAsync(

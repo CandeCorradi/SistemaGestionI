@@ -22,6 +22,12 @@ public sealed record TrabajoRealizadoImagenDto
     };
 }
 
+/// <summary>
+/// Nuevo orden de la galería (PUT /trabajos-realizados/{id}/images/order).
+/// Debe incluir todas las imágenes del trabajo; la portada es la primera.
+/// </summary>
+public sealed record ReorderTrabajoImagesDto(IReadOnlyList<int>? ImageIds);
+
 public sealed record CreateTrabajoRealizadoDto(
     string Nombre,
     string? TipoMueble = null,

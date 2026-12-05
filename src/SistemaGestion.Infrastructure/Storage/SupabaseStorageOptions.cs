@@ -39,11 +39,69 @@ public sealed class SupabaseStorageOptions
     public SupabaseKeyKind KeyKind => ClassifyKey(ServiceRoleKey);
 
     /// <summary>
+    /// URL raíz del proyecto normalizada: sin barras finales ni sufijos de
+    /// API (<c>/rest/v1</c>, <c>/storage/v1</c>). Es la única forma válida
+    /// de componer rutas de Storage.
+    /// </summary>
+    public string? BaseUrl => NormalizeBaseUrl(Url);
+
+    /// <summary>
     /// true sólo si la configuración alcanza para escribir en el bucket.
     /// Para leer URLs públicas no se necesita la key (ver
     /// <see cref="SupabaseStorageService.GetPublicUrl"/>).
     /// </summary>
     public bool IsConfigured => GetConfigurationErrors().Count == 0;
+
+    /// <summary>
+    /// Sufijos de API que Supabase publica en su documentación y que NO
+    /// forman parte de la URL raíz del proyecto.
+    /// </summary>
+    private static readonly string[] ApiPathSuffixes = ["/rest/v1", "/storage/v1"];
+
+    /// <summary>
+    /// Quita espacios, barras finales y sufijos de API de una URL de
+    /// Supabase. Devuelve null si no hay valor.
+    /// </summary>
+    public static string? NormalizeBaseUrl(string? url)
+    {
+        var value = url?.Trim();
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var normalized = value.TrimEnd('/');
+        var changed = true;
+        while (changed)
+        {
+            changed = false;
+            foreach (var suffix in ApiPathSuffixes)
+            {
+                if (normalized.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+                {
+                    normalized = normalized[..^suffix.Length].TrimEnd('/');
+                    changed = true;
+                    break;
+                }
+            }
+        }
+
+        return normalized;
+    }
+
+    private static bool HasApiPath(Uri uri)
+    {
+        var path = uri.AbsolutePath.TrimEnd('/');
+        foreach (var suffix in ApiPathSuffixes)
+        {
+            if (path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Problemas de configuración en lenguaje claro. Nunca incluye el
@@ -65,6 +123,13 @@ public sealed class SupabaseStorageOptions
             errors.Add(
                 "SUPABASE_URL debe ser una URL absoluta http(s), " +
                 "por ejemplo https://<ref>.supabase.co.");
+        }
+        else if (HasApiPath(uri))
+        {
+            errors.Add(
+                "SUPABASE_URL debe ser la URL raíz del proyecto " +
+                "(https://<ref>.supabase.co), sin /rest/v1 ni /storage/v1: " +
+                "esos sufijos generan rutas de Storage inválidas.");
         }
 
         var bucket = Bucket?.Trim();

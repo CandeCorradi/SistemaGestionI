@@ -64,12 +64,12 @@ public sealed class SupabaseStorageService : IStorageService, IDisposable
         // La lectura pública no depende de la key: si la URL y el bucket
         // están configurados, la URL se puede construir aunque la key
         // esté mal, para no ocultar las imágenes ya subidas.
-        if (string.IsNullOrWhiteSpace(_options.Url) || string.IsNullOrWhiteSpace(_options.Bucket))
+        var baseUrl = _options.BaseUrl;
+        if (string.IsNullOrWhiteSpace(baseUrl) || string.IsNullOrWhiteSpace(_options.Bucket))
         {
             return string.Empty;
         }
 
-        var baseUrl = _options.Url.Trim().TrimEnd('/');
         return $"{baseUrl}/storage/v1/object/public/{_options.Bucket.Trim()}/{path.TrimStart('/')}";
     }
 
@@ -163,9 +163,11 @@ public sealed class SupabaseStorageService : IStorageService, IDisposable
 
     private HttpRequestMessage BuildRequest(HttpMethod method, string relativePath)
     {
-        var request = new HttpRequestMessage(
-            method,
-            $"{_options.Url!.Trim().TrimEnd('/')}/{relativePath}");
+        // Defensa en profundidad: aunque la configuración es válida (las
+        // URLs con /rest/v1 se rechazan al arrancar), se normaliza la base
+        // para no volver a componer rutas con el sufijo de la API.
+        var baseUrl = _options.BaseUrl ?? _options.Url!.Trim().TrimEnd('/');
+        var request = new HttpRequestMessage(method, $"{baseUrl}/{relativePath}");
 
         // Ambos tipos de key viajan en `apikey`; sólo el JWT legacy va
         // también en Authorization (las sb_secret_ no son JWT).

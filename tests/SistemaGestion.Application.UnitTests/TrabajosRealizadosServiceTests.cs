@@ -360,6 +360,107 @@ public sealed class TrabajosRealizadosServiceTests
     }
 
     // ------------------------------------------------------------------
+    // Imágenes — reordenar, portada y reemplazo (Fase 2)
+    // ------------------------------------------------------------------
+
+    [Fact]
+    public async Task ReorderImages_NormalizesOrderToConsecutiveFromZero()
+    {
+        var ctx = CreateContext();
+        var trabajo = ctx.Repo.Seed();
+        var a = ctx.Imagenes.Seed(trabajo.Id, $"trabajos/{trabajo.Id}/a.jpg", orden: 0);
+        var b = ctx.Imagenes.Seed(trabajo.Id, $"trabajos/{trabajo.Id}/b.jpg", orden: 2);
+        var c = ctx.Imagenes.Seed(trabajo.Id, $"trabajos/{trabajo.Id}/c.jpg", orden: 2);
+
+        var result = await ctx.Service.ReorderImagesAsync(
+            trabajo.Id, new[] { b.Id, c.Id, a.Id });
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal([b.Id, c.Id, a.Id], result.Value.Select(i => i.Id));
+        Assert.Equal([0, 1, 2], result.Value.Select(i => i.Orden));
+    }
+
+    [Fact]
+    public async Task ReorderImages_WithForeignImage_ReturnsValidation()
+    {
+        var ctx = CreateContext();
+        var trabajo = ctx.Repo.Seed();
+        var otro = ctx.Repo.Seed();
+        var a = ctx.Imagenes.Seed(trabajo.Id, orden: 0);
+        var ajena = ctx.Imagenes.Seed(otro.Id, orden: 0);
+
+        var result = await ctx.Service.ReorderImagesAsync(trabajo.Id, new[] { a.Id, ajena.Id });
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Validation.Error", result.Error.Code);
+    }
+
+    [Fact]
+    public async Task SetCover_MovesImageFirstAndNormalizes()
+    {
+        var ctx = CreateContext();
+        var trabajo = ctx.Repo.Seed();
+        var a = ctx.Imagenes.Seed(trabajo.Id, $"trabajos/{trabajo.Id}/a.jpg", orden: 0);
+        var b = ctx.Imagenes.Seed(trabajo.Id, $"trabajos/{trabajo.Id}/b.jpg", orden: 1);
+
+        var result = await ctx.Service.SetCoverImageAsync(trabajo.Id, b.Id);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal([b.Id, a.Id], result.Value.Select(i => i.Id));
+        Assert.Equal([0, 1], result.Value.Select(i => i.Orden));
+    }
+
+    [Fact]
+    public async Task ReplaceImage_UploadsNewPathKeepingIdAndOrderAndDeletesOld()
+    {
+        var ctx = CreateContext();
+        var trabajo = ctx.Repo.Seed();
+        var imagen = ctx.Imagenes.Seed(trabajo.Id, $"trabajos/{trabajo.Id}/vieja.jpg", orden: 0);
+        var oldPath = imagen.Path;
+
+        var result = await ctx.Service.ReplaceImageAsync(
+            trabajo.Id, imagen.Id, "nueva.png", DefaultContentType, NewStream(), 10);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(imagen.Id, result.Value.Id);
+        Assert.Equal(0, result.Value.Orden);
+        var newPath = Assert.Single(ctx.Storage.UploadedPaths);
+        Assert.StartsWith($"trabajos/{trabajo.Id}/", newPath);
+        Assert.Equal(oldPath, Assert.Single(ctx.Storage.DeletedPaths));
+        Assert.Equal(newPath, imagen.Path);
+    }
+
+    [Fact]
+    public async Task ReplaceImage_InvalidExtension_ReturnsValidation()
+    {
+        var ctx = CreateContext();
+        var trabajo = ctx.Repo.Seed();
+        var imagen = ctx.Imagenes.Seed(trabajo.Id);
+
+        var result = await ctx.Service.ReplaceImageAsync(
+            trabajo.Id, imagen.Id, "archivo.exe", "application/octet-stream", NewStream(), 10);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Validation.Error", result.Error.Code);
+        Assert.Empty(ctx.Storage.UploadedPaths);
+    }
+
+    [Fact]
+    public async Task ReplaceImage_WhenPersistFails_DeletesNewObject()
+    {
+        var ctx = CreateContext();
+        var trabajo = ctx.Repo.Seed();
+        var imagen = ctx.Imagenes.Seed(trabajo.Id, $"trabajos/{trabajo.Id}/vieja.jpg", orden: 0);
+        ctx.Imagenes.ThrowOnUpdate = true;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => ctx.Service.ReplaceImageAsync(
+            trabajo.Id, imagen.Id, "nueva.png", DefaultContentType, NewStream(), 10));
+
+        var newPath = Assert.Single(ctx.Storage.UploadedPaths);
+        Assert.Equal(newPath, Assert.Single(ctx.Storage.DeletedPaths));
+    }
+
+    // ------------------------------------------------------------------
     // Helpers
     // ------------------------------------------------------------------
 

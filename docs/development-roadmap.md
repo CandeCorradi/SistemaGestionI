@@ -751,6 +751,13 @@ PEDIDOS_UPDATE_STATUS
 PAGOS_VIEW
 PAGOS_CREATE
 
+COMPRAS_VIEW
+COMPRAS_CREATE
+COMPRAS_RECEIVE
+
+PROVEEDORES_PAGOS_VIEW
+PROVEEDORES_PAGOS_CREATE
+
 REPORTES_VIEW
 ```
 
@@ -1234,6 +1241,48 @@ Verify:
 
 ---
 
+# 17A. Phase 12A - Supplier Purchases and Current Account (delivery increment)
+
+## Objective
+
+Extend the supplier module and Phase 12 payments with the purchase cycle and
+a derived supplier current account, without changing customer payments.
+
+## Scope
+
+- [x] `Compra`, `CompraDetalle`, `CompraHistorial` and `PagoProveedor` domain
+  entities with validated transitions and snapshots.
+- [x] Database sequence `CompraNumeroSeq` and numbering `C-000001`.
+- [x] `Borrador -> Confirmada -> Recibida` and `Borrador/Confirmada ->
+  Cancelada`; final states cannot be reopened.
+- [x] Confirm does not move stock; receive creates one `Ingreso` movement per
+  line, linked to the purchase, transactionally and idempotently.
+- [x] Received purchases create debt; cancelled purchases do not.
+- [x] Supplier payments imputed to a purchase of the same supplier or on
+  account; overpayment exposed as credit.
+- [x] Logical payment cancellation with mandatory reason and preserved
+  history.
+- [x] Derived current account (`received purchases - valid payments`) with
+  chronological charges/credits; no mutable balance table.
+- [x] Granular permissions `COMPRAS_*` and `PROVEEDORES_PAGOS_*` (ids 42-50),
+  independent from `PAGOS_*`.
+- [x] API under `/api/v1/compras` and
+  `/api/v1/proveedores/{id}/pagos|cuenta-corriente` (api-spec 14A).
+- [x] Admin frontend: purchases list, draft create/edit, detail, transition
+  dialogs, supplier detail with debt/credit, payments and history.
+- [x] Unit, API and migration tests; PostgreSQL health check remains
+  environment-dependent.
+
+## Tests
+
+Draft CRUD; valid and invalid transitions; confirm without stock; receipt
+with stock; idempotent and rollback receipt; frozen snapshot; derived debt;
+imputed and on-account payments; overpayment/credit; payment cancellation
+with reason; cancelled payments excluded; supplier/purchase ownership;
+numbering uniqueness; permission per endpoint; supplier isolation.
+
+---
+
 # 18. Phase 13 — Notifications
 
 ## Objective
@@ -1578,7 +1627,7 @@ Validate complete workflows.
 Use PostgreSQL integration environments.
 
 > **Estado: implementado.** Cobertura backend con xUnit (Domain,
-> Application, Infrastructure y API/WebApplicationFactory, 854 tests)
+> Application, Infrastructure y API/WebApplicationFactory, 1051 tests)
 > más la suite E2E de navegador (`frontend/e2e/`) que ejercita los
 > flujos A-D contra la API real. Flujo E cubierto por unit tests de
 > Application y tests de Infrastructure.

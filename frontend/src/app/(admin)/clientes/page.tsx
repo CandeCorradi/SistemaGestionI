@@ -9,7 +9,7 @@
 import { useCallback, useState } from 'react';
 import { useAuth } from '@/features/auth/auth-provider';
 import { ClienteFormModal } from '@/features/clientes/cliente-form-modal';
-import { deactivateCliente, getCliente, listClientes } from '@/services/clientes';
+import { deactivateCliente, getCliente, listClientes, updateCliente } from '@/services/clientes';
 import { usePagedList, type PagedQuery } from '@/hooks/usePagedList';
 import { fullName } from '@/lib/format';
 import type { Cliente, ClienteList } from '@/types/api';
@@ -40,6 +40,7 @@ export default function ClientesPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Cliente | null>(null);
   const [confirmTarget, setConfirmTarget] = useState<ClienteList | null>(null);
+  const [reactivateTarget, setReactivateTarget] = useState<ClienteList | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -80,6 +81,24 @@ export default function ClientesPage() {
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'No se pudo desactivar el cliente.');
       setConfirmTarget(null);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function confirmReactivate() {
+    if (!reactivateTarget) {
+      return;
+    }
+    setSaving(true);
+    setActionError(null);
+    try {
+      await updateCliente(reactivateTarget.id, { activo: true });
+      setReactivateTarget(null);
+      list.reload();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'No se pudo reactivar el cliente.');
+      setReactivateTarget(null);
     } finally {
       setSaving(false);
     }
@@ -211,6 +230,16 @@ export default function ClientesPage() {
                       <i className="bi bi-person-dash" aria-hidden="true" />
                     </button>
                   ) : null}
+                  {can('CLIENTES_UPDATE') && !row.activo ? (
+                    <button
+                      type="button"
+                      className="btn btn-outline-success"
+                      title="Reactivar"
+                      onClick={() => setReactivateTarget(row)}
+                    >
+                      <i className="bi bi-person-check" aria-hidden="true" />
+                    </button>
+                  ) : null}
                 </div>
               )}
             />
@@ -249,6 +278,20 @@ export default function ClientesPage() {
         loading={saving}
         onConfirm={() => void confirmDeactivate()}
         onCancel={() => setConfirmTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={reactivateTarget !== null}
+        title="Reactivar cliente"
+        message={
+          reactivateTarget
+            ? `${fullName(reactivateTarget.nombre, reactivateTarget.apellido)} volverá a estar activo y podrá operar con normalidad.`
+            : ''
+        }
+        confirmLabel="Reactivar"
+        loading={saving}
+        onConfirm={() => void confirmReactivate()}
+        onCancel={() => setReactivateTarget(null)}
       />
     </>
   );

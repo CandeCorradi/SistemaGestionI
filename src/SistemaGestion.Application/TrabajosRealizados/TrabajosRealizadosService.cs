@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using SistemaGestion.Application.Abstractions;
 using SistemaGestion.Application.TrabajosRealizados.Dtos;
 using SistemaGestion.Domain.Entities;
@@ -36,14 +37,18 @@ public sealed class TrabajosRealizadosService
 
     private readonly IStorageService _storage;
 
+    private readonly ILogger<TrabajosRealizadosService>? _logger;
+
     public TrabajosRealizadosService(
         ITrabajoRealizadoRepository repository,
         ITrabajoRealizadoImagenRepository imagenes,
-        IStorageService storage)
+        IStorageService storage,
+        ILogger<TrabajosRealizadosService>? logger = null)
     {
         _repository = repository;
         _imagenes = imagenes;
         _storage = storage;
+        _logger = logger;
     }
 
     // ------------------------------------------------------------------
@@ -238,7 +243,7 @@ public sealed class TrabajosRealizadosService
 
         var portadasPorTrabajo = portadas
             .GroupBy(i => i.TrabajoRealizadoId)
-            .ToDictionary(g => g.Key, g => g.OrderBy(i => i.Orden).First());
+            .ToDictionary(g => g.Key, g => g.OrderBy(i => i.Orden).ThenBy(i => i.Id).First());
 
         return new PagedResult<ShowroomItemDto>
         {
@@ -304,28 +309,10 @@ public sealed class TrabajosRealizadosService
             return Error.NotFound($"El trabajo {trabajoRealizadoId} no existe.");
         }
 
-        if (content is null || length <= 0)
+        var validation = ValidateImageUpload(fileName, contentType, content, length);
+        if (validation.Error is not null)
         {
-            return Error.Validation("Debés adjuntar un archivo de imagen.");
-        }
-
-        if (length > MaxImageBytes)
-        {
-            return Error.Validation("La imagen no puede superar 5 MB.");
-        }
-
-        var extension = (Path.GetExtension(fileName ?? string.Empty) ?? string.Empty)
-            .Trim()
-            .ToLowerInvariant();
-        if (!AllowedImageExtensions.Contains(extension))
-        {
-            return Error.Validation("Formato no permitido. Usá JPG, PNG, WEBP o GIF.");
-        }
-
-        var normalizedContentType = (contentType ?? string.Empty).Trim().ToLowerInvariant();
-        if (!AllowedImageContentTypes.Contains(normalizedContentType))
-        {
-            return Error.Validation("El tipo de contenido de la imagen no es válido.");
+            return validation.Error;
         }
 
         if (!_storage.IsConfigured)
@@ -335,8 +322,8 @@ public sealed class TrabajosRealizadosService
                 "(SUPABASE_URL / SUPABASE_STORAGE_BUCKET / SUPABASE_SERVICE_ROLE_KEY).");
         }
 
-        var path = $"trabajos/{trabajoRealizadoId}/{Guid.NewGuid():N}{extension}";
-        var upload = await _storage.UploadAsync(path, content, normalizedContentType, cancellationToken);
+        var path = $"trabajos/{trabajoRealizadoId}/{Guid.NewGuid():N}{validation.Extension}";
+        var upload = await _storage.UploadAsync(path, content, validation.ContentType, cancellationToken);
         if (upload.IsFailure)
         {
             return upload.Error;
@@ -344,7 +331,7 @@ public sealed class TrabajosRealizadosService
 
         try
         {
-            var orden = await _imagenes.CountByTrabajoAsync(trabajoRealizadoId, cancellationToken);
+            var orden = await _imagenes.GetNextOrderAsync(trabajoRealizadoId, cancellationToken);
             var imagen = TrabajoRealizadoImagen.Crear(trabajoRealizadoId, path, orden);
             await _imagenes.AddAsync(imagen, cancellationToken);
 
@@ -384,6 +371,213 @@ public sealed class TrabajosRealizadosService
         return Result.Success();
     }
 
+    /// <summary>
+    /// Reordena la galería completa y normaliza el orden a 0..n-1
+    /// (0 = portada). Debe incluir todas las imágenes del trabajo, sin
+    /// repetidos ni imágenes ajenas.
+    /// </summary>
+    public async Task<Result<IReadOnlyList<TrabajoRealizadoImagenDto>>> ReorderImagesAsync(
+        int trabajoRealizadoId,
+        IReadOnlyList<int>? imageIds,
+        CancellationToken cancellationToken = default)
+    {
+        var trabajo = await _repository.GetByIdAsync(trabajoRealizadoId, cancellationToken);
+        if (trabajo is null)
+        {
+            return Error.NotFound($"El trabajo {trabajoRealizadoId} no existe.");
+        }
+
+        var imagenes = await _imagenes.GetByTrabajoAsync(trabajoRealizadoId, cancellationToken);
+        if (imagenes.Count == 0)
+        {
+            return Error.Validation("El trabajo no tiene imágenes para ordenar.");
+        }
+
+        var ids = imageIds ?? [];
+        if (ids.Count != imagenes.Count)
+        {
+            return Error.Validation(
+                "Debés indicar todas las imágenes de la galería en el nuevo orden.");
+        }
+
+        if (ids.Distinct().Count() != ids.Count)
+        {
+            return Error.Validation("La lista contiene imágenes repetidas.");
+        }
+
+        var byId = imagenes.ToDictionary(i => i.Id);
+        if (ids.Any(id => !byId.ContainsKey(id)))
+        {
+            return Error.Validation("La lista contiene una imagen que no pertenece al trabajo.");
+        }
+
+        var ordered = new List<TrabajoRealizadoImagen>(imagenes.Count);
+        for (var index = 0; index < ids.Count; index++)
+        {
+            var imagen = byId[ids[index]];
+            imagen.ActualizarOrden(index);
+            ordered.Add(imagen);
+        }
+
+        await _imagenes.UpdateRangeAsync(ordered, cancellationToken);
+
+        return ordered
+            .Select(i => TrabajoRealizadoImagenDto.From(i, _storage.GetPublicUrl(i.Path)))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Mueve la imagen indicada al primer lugar (portada) y normaliza el
+    /// resto del orden de forma consecutiva.
+    /// </summary>
+    public async Task<Result<IReadOnlyList<TrabajoRealizadoImagenDto>>> SetCoverImageAsync(
+        int trabajoRealizadoId,
+        int imageId,
+        CancellationToken cancellationToken = default)
+    {
+        var trabajo = await _repository.GetByIdAsync(trabajoRealizadoId, cancellationToken);
+        if (trabajo is null)
+        {
+            return Error.NotFound($"El trabajo {trabajoRealizadoId} no existe.");
+        }
+
+        var imagenes = await _imagenes.GetByTrabajoAsync(trabajoRealizadoId, cancellationToken);
+        var portada = imagenes.FirstOrDefault(i => i.Id == imageId);
+        if (portada is null)
+        {
+            return Error.NotFound($"La imagen {imageId} no existe.");
+        }
+
+        var ordered = new List<TrabajoRealizadoImagen>(imagenes.Count) { portada };
+        ordered.AddRange(imagenes.Where(i => i.Id != imageId));
+
+        for (var index = 0; index < ordered.Count; index++)
+        {
+            ordered[index].ActualizarOrden(index);
+        }
+
+        await _imagenes.UpdateRangeAsync(ordered, cancellationToken);
+
+        return ordered
+            .Select(i => TrabajoRealizadoImagenDto.From(i, _storage.GetPublicUrl(i.Path)))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Reemplaza el archivo de una imagen conservando su Id y su posición
+    /// en la galería. Sube el nuevo objeto, actualiza la referencia y
+    /// elimina el anterior de forma best-effort (AGENTS.md §24).
+    /// </summary>
+    public async Task<Result<TrabajoRealizadoImagenDto>> ReplaceImageAsync(
+        int trabajoRealizadoId,
+        int imageId,
+        string? fileName,
+        string? contentType,
+        Stream content,
+        long length,
+        CancellationToken cancellationToken = default)
+    {
+        var trabajo = await _repository.GetByIdAsync(trabajoRealizadoId, cancellationToken);
+        if (trabajo is null)
+        {
+            return Error.NotFound($"El trabajo {trabajoRealizadoId} no existe.");
+        }
+
+        var imagen = await _imagenes.GetByIdAsync(imageId, cancellationToken);
+        if (imagen is null || imagen.TrabajoRealizadoId != trabajoRealizadoId)
+        {
+            return Error.NotFound($"La imagen {imageId} no existe.");
+        }
+
+        var validation = ValidateImageUpload(fileName, contentType, content, length);
+        if (validation.Error is not null)
+        {
+            return validation.Error;
+        }
+
+        if (!_storage.IsConfigured)
+        {
+            return Error.Storage(
+                "El almacenamiento de imágenes no está configurado " +
+                "(SUPABASE_URL / SUPABASE_STORAGE_BUCKET / SUPABASE_SERVICE_ROLE_KEY).");
+        }
+
+        var path = $"trabajos/{trabajoRealizadoId}/{Guid.NewGuid():N}{validation.Extension}";
+        var upload = await _storage.UploadAsync(path, content, validation.ContentType, cancellationToken);
+        if (upload.IsFailure)
+        {
+            return upload.Error;
+        }
+
+        var previousPath = imagen.Path;
+        try
+        {
+            imagen.ActualizarPath(path);
+            await _imagenes.UpdateAsync(imagen, cancellationToken);
+        }
+        catch
+        {
+            // La referencia no cambió: se descarta el objeto recién subido.
+            await _storage.DeleteAsync(path, CancellationToken.None);
+            throw;
+        }
+
+        // El objeto anterior ya no es referenciado; si falla su borrado
+        // queda como huérfano y se registra para limpieza manual.
+        var delete = await _storage.DeleteAsync(previousPath, CancellationToken.None);
+        if (delete.IsFailure)
+        {
+            _logger?.LogWarning(
+                "IMAGE_ORPHAN Work {TrabajoRealizadoId} Image {ImageId} Path {Path}: {Reason}",
+                trabajoRealizadoId, imageId, previousPath, delete.Error.Description);
+        }
+
+        return TrabajoRealizadoImagenDto.From(imagen, _storage.GetPublicUrl(path));
+    }
+
+    /// <summary>
+    /// Validaciones comunes de subida/reemplazo (AGENTS.md §24): archivo
+    /// presente, tamaño, extensión y MIME type.
+    /// </summary>
+    private static (Error? Error, string Extension, string ContentType) ValidateImageUpload(
+        string? fileName,
+        string? contentType,
+        Stream? content,
+        long length)
+    {
+        if (content is null || length <= 0)
+        {
+            return (Error.Validation("Debés adjuntar un archivo de imagen."), string.Empty, string.Empty);
+        }
+
+        if (length > MaxImageBytes)
+        {
+            return (Error.Validation("La imagen no puede superar 5 MB."), string.Empty, string.Empty);
+        }
+
+        var extension = (Path.GetExtension(fileName ?? string.Empty) ?? string.Empty)
+            .Trim()
+            .ToLowerInvariant();
+        if (!AllowedImageExtensions.Contains(extension))
+        {
+            return (
+                Error.Validation("Formato no permitido. Usá JPG, PNG, WEBP o GIF."),
+                string.Empty,
+                string.Empty);
+        }
+
+        var normalizedContentType = (contentType ?? string.Empty).Trim().ToLowerInvariant();
+        if (!AllowedImageContentTypes.Contains(normalizedContentType))
+        {
+            return (
+                Error.Validation("El tipo de contenido de la imagen no es válido."),
+                string.Empty,
+                string.Empty);
+        }
+
+        return (null, extension, normalizedContentType);
+    }
+
     private async Task<IReadOnlyList<TrabajoRealizadoImagenDto>> LoadImagesAsync(
         int trabajoRealizadoId,
         CancellationToken cancellationToken)
@@ -392,6 +586,7 @@ public sealed class TrabajosRealizadosService
 
         return imagenes
             .OrderBy(i => i.Orden)
+            .ThenBy(i => i.Id)
             .Select(i => TrabajoRealizadoImagenDto.From(i, _storage.GetPublicUrl(i.Path)))
             .ToList();
     }

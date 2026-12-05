@@ -213,9 +213,15 @@ Authorized administrative users MUST be able to:
 - view users;
 - update users;
 - activate/deactivate users;
+- reactivate a previously deactivated user;
+- filter the list by status (active, inactive, all);
 - assign roles;
 - configure employee permissions;
 - view account status.
+
+Deactivation is logical. Reactivation is a regular update (`PATCH` with
+`active: true`) and requires the update permission, not the delete
+permission. The account keeps its role, explicit permissions and history.
 
 The system MUST NOT physically delete users when doing so would compromise historical information.
 
@@ -228,11 +234,16 @@ Authorized users MUST be able to:
 - register customers;
 - update customer information;
 - search customers;
-- filter customers;
+- filter customers by status (active, inactive, all);
+- deactivate and reactivate customers;
 - view customer details;
 - view customer quotes;
 - view customer orders;
 - view customer payments.
+
+Deactivation is logical and preserves quotes, orders and payments (BR-011).
+Reactivation reuses the update action and requires the update permission,
+not the delete permission.
 
 Customer information MAY include:
 
@@ -262,10 +273,123 @@ Authorized users MUST be able to:
 - update suppliers;
 - view suppliers;
 - search suppliers;
-- deactivate suppliers;
+- filter suppliers by status (active, inactive, all);
+- deactivate and reactivate suppliers;
 - associate products/materials with suppliers.
 
 Supplier history MUST be preserved when relevant to existing orders or products.
+Reactivation reuses the update action and requires the update permission,
+not the delete permission.
+
+---
+
+# 7A. Supplier Purchases, Payments and Current Account
+
+The system MUST support the full purchase flow for a supplier:
+
+```text
+Borrador -> Confirmada -> Recibida
+    |            |
+    +-> Cancelada +-> Cancelada
+```
+
+A `Compra` belongs to exactly one active supplier and to the internal user
+who registered it. Its number is a database-generated sequence with the
+format `C-000001`; concurrent creations never share a number.
+
+## Purchase rules
+
+- A purchase MUST contain at least one detail line, with a positive
+  quantity and unit cost.
+- The supplier MUST be active when the purchase is created or edited.
+- Each detail freezes a commercial snapshot: product reference, description,
+  quantity, historical unit cost and subtotal. Later product or price changes
+  MUST NOT alter the purchase history.
+- Totals are calculated by the backend with `decimal`; the frontend never
+  authorizes an amount.
+- Creating, editing or confirming a purchase MUST NOT change stock or create
+  supplier debt.
+- Only `Borrador` purchases are editable. `Recibida` and `Cancelada` are final
+  states and cannot be reopened.
+- `Confirmada` may move to `Recibida` or `Cancelada`. Receiving a purchase:
+  - is allowed only from `Confirmada`;
+  - creates one `Ingreso` stock movement per detail line, linked to the
+    purchase (`MovimientoStock.CompraId`);
+  - runs inside a single database transaction, together with the state change
+    and its history entry;
+  - is idempotent: retrying a received purchase does not duplicate stock;
+  - fails atomically (no partial stock or state) if a product changed
+    concurrently.
+- Receiving a purchase MUST NOT update `Producto.Costo` automatically.
+- Only `Recibida` purchases generate supplier debt. Cancelled purchases never
+  generate debt or stock movements.
+
+Every state transition MUST be recorded in `CompraHistorial` with date, user
+and comment.
+
+## Supplier payments
+
+Supplier payments (`PagoProveedor`) are independent from customer payments
+(`Pago`) and use different permissions.
+
+A supplier payment MUST contain:
+
+- supplier;
+- optional purchase of the same supplier (null means on-account payment);
+- payment date;
+- amount greater than zero;
+- payment method;
+- optional reference and notes;
+- registering user;
+- state (`Registrado` or `Anulado`);
+- optional idempotency key to reject duplicate submissions.
+
+Rules:
+
+- a payment may be imputed only to a non-cancelled purchase of the same
+  supplier;
+- payments on cancelled purchases are rejected;
+- overpayments are allowed and produce a supplier credit (`saldo a favor`);
+- payments are never physically deleted; cancellation is logical and requires
+  a mandatory reason, preserving the original record, user and amount;
+- cancelled payments do not count towards the balance.
+
+## Current account and derived balance
+
+The supplier account MUST be derived on every read; no mutable balance column
+or separate account-movement table is stored:
+
+```text
+Deuda = Total de compras Recibidas - Total de pagos Registrados
+Saldo a favor = max(Total de pagos Registrados - Total de compras Recibidas, 0)
+```
+
+Both values are never negative. The chronological history shows received
+purchases as charges (`Debe`) and valid payments as credits (`Haber`), with a
+running balance.
+
+The administrative supplier detail (`/proveedores/{id}`) MUST show supplier
+data, active status, purchases, payments (imputed, on-account and cancelled
+with reason), debt, credit and the chronological history, filtered per
+supplier. Financial sections and actions are hidden without the corresponding
+permissions, but the backend remains the authority.
+
+Permissions:
+
+```text
+COMPRAS_VIEW
+COMPRAS_CREATE
+COMPRAS_UPDATE
+COMPRAS_CONFIRM
+COMPRAS_RECEIVE
+COMPRAS_CANCEL
+PROVEEDORES_PAGOS_VIEW
+PROVEEDORES_PAGOS_CREATE
+PROVEEDORES_PAGOS_CANCEL
+```
+
+These permissions are additive and MUST NOT reuse or overwrite the customer
+payment permissions (`PAGOS_*`).
 
 ---
 
@@ -300,6 +424,12 @@ Images MUST be stored in Supabase Storage (BR-100, AGENTS.md §3.6).
 
 The database MUST store only references/URLs/paths.
 
+Administrative product lists MUST allow filtering by status (active,
+inactive, all). Deactivating a product is logical and preserves quotes,
+orders and sales history (BR-032). Reactivating a product reuses the
+update action and requires the update permission, not the delete
+permission.
+
 ---
 
 # 9. Catalog / Showroom
@@ -324,15 +454,24 @@ exclude internal fields (cost, numeric stock, supplier, active flag);
 availability is the boolean `disponible` (BR-004). Inactive or unknown
 products respond `404`.
 
-Both public sections (`/catalogo` and `/showroom`) share a page header with
-a **← Dashboard** button and a clickable banner. Both use `next/link`, so
-they navigate on the client without a full reload; route protection is
-unchanged (`/dashboard` still goes through the admin layout guard, which
-redirects anonymous users to `/login` and `Cliente` accounts to `/portal`).
-Cover and gallery images render through `StorageImage`, which falls back to
-the section placeholder when the public URL is empty or the object returns
-an error (for example, after moving the Supabase project) instead of
-showing the browser's broken-image icon.
+The site root (`/`) redirects to `/catalogo`, so an anonymous visitor never
+lands on the login screen. Both public sections (`/catalogo` and
+`/showroom`) share a page header with a link back to the home page and a
+session-aware CTA: **Ingresar** for anonymous visitors, **Mi portal** for
+`Cliente` accounts and **Panel** for staff. `next/link` keeps the
+navigation client-side; route protection is unchanged (`/dashboard` and
+`/portal` still go through their layout guards, which redirect anonymous
+users to `/login`).
+
+Anonymous visitors can browse the catalog, product details and the
+showroom freely. Actions that require an account — adding a work to the
+cart, checking out or opening the client portal — redirect to `/login` with
+the current destination. A work added before signing in is kept as a
+pending intention and applied to the cart on return, so the visitor can
+continue the operation. Cover and gallery images render through
+`StorageImage`, which falls back to the section placeholder when the public
+URL is empty or the object returns an error (for example, after moving the
+Supabase project) instead of showing the browser's broken-image icon.
 
 Finished furniture available for display MUST be represented in the showroom.
 
@@ -433,6 +572,12 @@ Inventory movements MUST record at least:
 Stock changes MUST be atomic.
 
 The system MUST prevent inconsistent inventory caused by concurrent operations.
+
+Purchase receipts (functional-spec §7A) are inventory movements of type
+`Ingreso`, one per purchase line, and keep `CompraId` as their origin. They
+run in the same transaction as the purchase state change; a failed or
+concurrent receipt leaves no partial stock. Manual movements continue to use
+the inventory endpoints and never modify purchase history.
 
 ---
 
@@ -607,6 +752,11 @@ Total Order
 ```
 
 The system MUST prevent payments from producing invalid financial states.
+
+Supplier payments are a separate module (functional-spec §7A): they use
+`PagoProveedor`, their own `PROVEEDORES_PAGOS_*` permissions and a derived
+current account. They MUST NOT be mixed with customer `Pago` records or with
+the `PAGOS_*` permissions.
 
 ---
 
@@ -832,11 +982,25 @@ File validation MUST consider:
 - ownership where applicable.
 
 Product images are managed through api-spec §13
-(`GET/POST/DELETE /api/v1/products/{id}/images`): upload requires
-`PRODUCTOS_UPDATE`, the gallery requires `PRODUCTOS_VIEW`, and a failed
-persistence removes the uploaded object so no orphan files remain
-(AGENTS.md §24). Unconfigured or unreachable storage returns `503`
-(ProblemDetails title `Storage.Error`).
+(`GET/POST/PUT/DELETE /api/v1/products/{id}/images`): upload, reorder,
+set-cover and replace require `PRODUCTOS_UPDATE`; the gallery requires
+`PRODUCTOS_VIEW`. A failed persistence removes the uploaded object so
+no orphan files remain (AGENTS.md §24). Unconfigured or unreachable
+storage returns `503` (ProblemDetails title `Storage.Error`).
+
+Administrators MUST be able to:
+
+- upload several images in one action;
+- preview the gallery;
+- delete an image with confirmation;
+- reorder the gallery (move up/down), normalizing `Orden` to `0..n-1`;
+- mark any image as the cover (`Orden = 0`);
+- replace an image's file while keeping its position.
+
+The lowest `Orden` is always the cover used by the catalog/showroom.
+Work images expose the same operations under `TRABAJOS_UPDATE`
+(api-spec §12C). The admin modals use `StorageImage`, so a deleted or
+unreachable object shows a placeholder instead of a broken image icon.
 
 The public catalog and showroom display images through their public
 bucket URLs (`/storage/v1/object/public/...`).

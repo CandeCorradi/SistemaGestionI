@@ -24,6 +24,12 @@ public sealed record ProductoImagenDto
 }
 
 /// <summary>
+/// Nuevo orden de la galería (PUT /products/{id}/images/order). Debe
+/// incluir todas las imágenes del producto; la portada es la primera.
+/// </summary>
+public sealed record ReorderImagesDto(IReadOnlyList<int>? ImageIds);
+
+/// <summary>
 /// Fila pública del catálogo (functional-spec §9): datos de exhibición
 /// únicamente. No expone costo, stock numérico, proveedor ni estado
 /// interno — sólo la disponibilidad (BR-004 aplicado a datos internos).

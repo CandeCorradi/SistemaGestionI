@@ -196,6 +196,20 @@ public sealed class UsuariosServiceTests
     }
 
     [Fact]
+    public async Task Update_ReactivatesAccount()
+    {
+        var (service, repository, _) = CreateService();
+        var created = await repository.SeedAsync("juan@mail.com");
+        await service.UpdateAsync(created.Id, new UpdateUsuarioDto(Activo: false));
+
+        var result = await service.UpdateAsync(created.Id, new UpdateUsuarioDto(Activo: true));
+
+        Assert.True(result.IsSuccess);
+        Assert.True(result.Value.Activo);
+        Assert.True(repository.All[0].Activo);
+    }
+
+    [Fact]
     public async Task Update_ChangesRole()
     {
         var (service, repository, _) = CreateService();
@@ -531,7 +545,7 @@ public sealed class UsuariosServiceTests
             int page,
             int pageSize,
             string? search,
-            CancellationToken cancellationToken = default)
+            bool? activo = null, CancellationToken cancellationToken = default)
         {
             IEnumerable<Usuario> query = _usuarios;
 

@@ -30,6 +30,7 @@ public sealed class FakeProductoImagenRepository : IProductoImagenRepository
             _imagenes
                 .Where(i => i.ProductoId == productoId)
                 .OrderBy(i => i.Orden)
+                .ThenBy(i => i.Id)
                 .ToList());
 
     public Task<IReadOnlyList<ProductoImagen>> GetByProductoIdsAsync(
@@ -45,8 +46,12 @@ public sealed class FakeProductoImagenRepository : IProductoImagenRepository
     public Task<ProductoImagen?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
         => Task.FromResult(_imagenes.FirstOrDefault(i => i.Id == id));
 
-    public Task<int> CountByProductoAsync(int productoId, CancellationToken cancellationToken = default)
-        => Task.FromResult(_imagenes.Count(i => i.ProductoId == productoId));
+    public Task<int> GetNextOrderAsync(int productoId, CancellationToken cancellationToken = default)
+        => Task.FromResult(
+            _imagenes.Where(i => i.ProductoId == productoId)
+                .Select(i => i.Orden)
+                .DefaultIfEmpty(-1)
+                .Max() + 1);
 
     public Task<ProductoImagen> AddAsync(ProductoImagen imagen, CancellationToken cancellationToken = default)
     {
@@ -54,6 +59,14 @@ public sealed class FakeProductoImagenRepository : IProductoImagenRepository
         _imagenes.Add(imagen);
         return Task.FromResult(imagen);
     }
+
+    public Task UpdateAsync(ProductoImagen imagen, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+
+    public Task UpdateRangeAsync(
+        IReadOnlyList<ProductoImagen> imagenes,
+        CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
 
     public Task DeleteAsync(ProductoImagen imagen, CancellationToken cancellationToken = default)
     {

@@ -24,6 +24,14 @@ public class SistemaGestionDbContext : DbContext
     public DbSet<UsuarioPermiso> UsuarioPermisos { get; set; } = null!;
     public DbSet<MovimientoStock> MovimientosStock { get; set; } = null!;
     public DbSet<Pago> Pagos { get; set; } = null!;
+
+    public DbSet<Compra> Compras { get; set; } = null!;
+
+    public DbSet<CompraDetalle> CompraDetalles { get; set; } = null!;
+
+    public DbSet<CompraHistorial> CompraHistoriales { get; set; } = null!;
+
+    public DbSet<PagoProveedor> PagosProveedor { get; set; } = null!;
     public DbSet<Factura> Facturas { get; set; } = null!;
     public DbSet<Notificacion> Notificaciones { get; set; } = null!;
 
@@ -38,5 +46,9 @@ public class SistemaGestionDbContext : DbContext
         base.OnModelCreating(builder);
 
         builder.ApplyConfigurationsFromAssembly(typeof(SistemaGestionDbContext).Assembly);
+
+        // Numeración correlativa de compras generada por PostgreSQL: segura
+        // ante recepciones concurrentes y sin duplicados (C-000001).
+        builder.HasSequence<long>("CompraNumeroSeq").StartsAt(1).IncrementsBy(1);
     }
 }

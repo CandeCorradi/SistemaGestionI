@@ -9,10 +9,15 @@ namespace SistemaGestion.Application.Abstractions;
 /// </summary>
 public interface IUsuarioRepository
 {
+    /// <summary>
+    /// Listado paginado con búsqueda y filtro opcional por estado
+    /// (<c>true</c> activos, <c>false</c> inactivos, <c>null</c> todos).
+    /// </summary>
     Task<PagedResult<Usuario>> GetPagedAsync(
         int page,
         int pageSize,
         string? search,
+        bool? activo = null,
         CancellationToken cancellationToken = default);
 
     Task<Usuario?> GetByIdAsync(int id, CancellationToken cancellationToken = default);

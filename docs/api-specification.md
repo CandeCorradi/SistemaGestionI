@@ -382,10 +382,19 @@ Do not use `200 OK` for operations that actually failed.
 ## GET
 
 ```http
-GET /api/v1/users
+GET /api/v1/users?page=1&pageSize=20&search=&active=true
 ```
 
 List users.
+
+Parameters:
+
+```text
+page
+pageSize
+search
+active     (true = active, false = inactive, omitted = all)
+```
 
 Required permission:
 
@@ -432,6 +441,9 @@ PATCH /api/v1/users/{id}
 ```
 
 Update permitted user properties.
+
+Reactivation uses `PATCH` with `active: true` and requires
+`USUARIOS_UPDATE` (not the delete permission).
 
 Required permission:
 
@@ -1200,15 +1212,19 @@ only stores `TrabajoRealizadoImagenes` (`Id`, `Path`,
 ```http
 GET    /api/v1/trabajos-realizados/{id}/images
 POST   /api/v1/trabajos-realizados/{id}/images
+PUT    /api/v1/trabajos-realizados/{id}/images/order
+PUT    /api/v1/trabajos-realizados/{id}/images/{imageId}/cover
+PUT    /api/v1/trabajos-realizados/{id}/images/{imageId}
 DELETE /api/v1/trabajos-realizados/{id}/images/{imageId}
 ```
 
-`GET` requires `TRABAJOS_VIEW`; `POST`/`DELETE` require
-`TRABAJOS_UPDATE`. The form field, validations, cover assignment and
+`GET` requires `TRABAJOS_VIEW`; the rest require `TRABAJOS_UPDATE`.
+The form field, validations, ordering, cover assignment, replacement and
 orphan handling mirror §13 (extension `.jpg .jpeg .png .webp .gif`,
 MIME allow-list, max 5 MB). Storage path:
 `trabajos/{workId}/{guid}.{ext}` inside the `productos` bucket.
-`POST` returns `201 Created`; `DELETE` returns `204 No Content`.
+`POST` returns `201 Created`; the `PUT` endpoints return `200 OK` with
+the gallery/image; `DELETE` returns `204 No Content`.
 
 ---
 
@@ -1224,6 +1240,9 @@ Endpoints (api-spec §12 base path):
 ```http
 GET    /api/v1/products/{id}/images
 POST   /api/v1/products/{id}/images
+PUT    /api/v1/products/{id}/images/order
+PUT    /api/v1/products/{id}/images/{imageId}/cover
+PUT    /api/v1/products/{id}/images/{imageId}
 DELETE /api/v1/products/{id}/images/{imageId}
 ```
 
@@ -1261,8 +1280,9 @@ The service uploads to Supabase Storage at
 `productos/{productId}/{guid}.{ext}` and inserts the reference in the
 same flow; if persistence fails, the uploaded object is removed
 (no orphan files, AGENTS.md §24). Returns `201 Created` with the
-`ProductoImagenDto`. `orden` is assigned as the current image count of
-the product (cover first).
+`ProductoImagenDto`. `orden` is assigned as `max(orden) + 1` for the
+product, so historical gaps or duplicated orders never collide; the
+lowest `orden` is the cover.
 
 Status codes:
 
@@ -1274,6 +1294,47 @@ Status codes:
 503 Service Unavailable (storage not configured or unreachable —
         ProblemDetails title "Storage.Error")
 ```
+
+### PUT images/order — reorder the gallery
+
+```text
+PRODUCTOS_UPDATE
+```
+
+Request body:
+
+```json
+{ "imageIds": [12, 8, 15] }
+```
+
+The list MUST contain every image of the product exactly once. The
+backend assigns `orden = 0..n-1` in the given order (`0` is the cover)
+and persists the gallery in a single operation. Returns `200 OK` with
+the ordered `ProductoImagenDto` list; `400 Bad Request` for an
+incomplete list, duplicates or an image from another product; `404`
+when the product does not exist.
+
+### PUT images/{imageId}/cover — set the cover
+
+```text
+PRODUCTOS_UPDATE
+```
+
+Moves the image to `orden = 0` and normalizes the remaining order to
+`1..n-1`. Returns `200 OK` with the ordered gallery; `404` when the
+product or image does not exist (or belongs to another product).
+
+### PUT images/{imageId} — replace the file
+
+```text
+PRODUCTOS_UPDATE
+```
+
+Same multipart field and validations as `POST`, but keeps the image
+`Id` and `orden`. The new object is uploaded, the reference is updated
+and the previous object is deleted (best-effort; failures are logged as
+`IMAGE_ORPHAN`). Returns `200 OK` with the updated `ProductoImagenDto`,
+`400`, `404`, `503`.
 
 ### DELETE image
 
@@ -1432,6 +1493,267 @@ GET /api/v1/inventory/movements?page=1&pageSize=20&productId=1
 
 Permission: `STOCK_VIEW`. Returns the movement history (newest first),
 optionally filtered by `productId` (BR-051).
+
+---
+
+# 14A. Purchases and Supplier Current Account
+
+Supplier purchases (Fase 3, functional-spec section 7A) are separate from customer
+orders. All endpoints require authentication and one granular permission per
+operation. `estado` and `metodo` are serialized as numbers.
+
+```text
+EstadoCompra
+0 Borrador
+1 Confirmada
+2 Recibida
+3 Cancelada
+
+EstadoPagoProveedor
+0 Registrado
+1 Anulado
+
+MetodoPago
+0 Efectivo
+1 Transferencia
+2 Tarjeta
+3 Cheque
+4 Otro
+```
+
+## List purchases
+
+```http
+GET /api/v1/compras?page=1&pageSize=20&proveedorId=&estado=&dateFrom=&dateTo=&search=
+```
+
+Permission: `COMPRAS_VIEW`. Filters are optional; `search` matches the
+purchase number, supplier name and observations. Returns a paginated result of
+`CompraListDto`:
+
+```json
+{
+  "items": [
+    {
+      "id": 12,
+      "numero": "C-000012",
+      "proveedorId": 3,
+      "proveedorNombre": "Maderas del Sur",
+      "fecha": "2026-12-01T12:00:00Z",
+      "estado": 2,
+      "total": 154000.00,
+      "fechaRecepcion": "2026-12-02T09:30:00Z"
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "totalItems": 1,
+  "totalPages": 1
+}
+```
+
+## Purchase detail
+
+```http
+GET /api/v1/compras/{id}
+```
+
+Permission: `COMPRAS_VIEW`. Returns `CompraDto`, including the frozen detail
+lines (`descripcion`, `cantidad`, `costoUnitario`, `subtotal`), `total`,
+`totalPagado`, `saldo`, the state dates and the transition `historial`. The
+number is generated by the `CompraNumeroSeq` database sequence and has the
+form `C-000001`.
+
+## Create purchase
+
+```http
+POST /api/v1/compras
+```
+
+Permission: `COMPRAS_CREATE`. The purchase is always created in `Borrador`.
+
+```json
+{
+  "proveedorId": 3,
+  "fecha": "2026-12-01T12:00:00Z",
+  "observaciones": "Reposición de melaminas",
+  "detalles": [
+    {
+      "productoId": 8,
+      "descripcion": "Melamina blanca 18mm",
+      "cantidad": 20,
+      "costoUnitario": 7700.00
+    }
+  ]
+}
+```
+
+Validation:
+
+- supplier must exist and be active;
+- at least one detail line;
+- each product must exist and be active;
+- quantity and unit cost greater than zero;
+- a product may appear only once (merge quantities instead);
+- totals are calculated by the backend with `decimal`.
+
+## Update purchase
+
+```http
+PUT /api/v1/compras/{id}
+```
+
+Permission: `COMPRAS_UPDATE`. Only `Borrador` purchases are editable. Body
+matches create. A concurrent change returns `409`.
+
+## Confirm purchase
+
+```http
+POST /api/v1/compras/{id}/confirmar
+```
+
+Permission: `COMPRAS_CONFIRM`. `Borrador` -> `Confirmada`. Does not move stock
+and does not generate debt. A history entry is appended.
+
+## Receive purchase
+
+```http
+POST /api/v1/compras/{id}/recibir
+```
+
+Permission: `COMPRAS_RECEIVE`. `Confirmada` -> `Recibida`. In one serializable
+transaction the API:
+
+1. locks the purchase row;
+2. creates one `Ingreso` stock movement per detail line, linked through
+   `MovimientoStock.CompraId`;
+3. applies each stock change with a compare-and-swap check;
+4. records the state and history.
+
+No partial state is possible. If a product changed concurrently, everything
+is rolled back and the response is `409`. Retrying an already received purchase
+returns the purchase without duplicating movements (idempotent). Receipt does
+not update `Producto.Costo`.
+
+## Cancel purchase
+
+```http
+POST /api/v1/compras/{id}/cancelar
+```
+
+Permission: `COMPRAS_CANCEL`. `Borrador` or `Confirmada` -> `Cancelada`. The
+optional reason is stored in `motivoCancelacion` and in the history. Received
+or already cancelled purchases cannot be cancelled. Cancellation never creates
+stock movements or debt.
+
+## Supplier payments
+
+```http
+GET  /api/v1/proveedores/{proveedorId}/pagos
+POST /api/v1/proveedores/{proveedorId}/pagos
+POST /api/v1/proveedores/{proveedorId}/pagos/{pagoId}/anular
+```
+
+Permissions: `PROVEEDORES_PAGOS_VIEW`, `PROVEEDORES_PAGOS_CREATE` and
+`PROVEEDORES_PAGOS_CANCEL` respectively. These are independent from the
+customer payment permissions (`PAGOS_*`).
+
+Register body:
+
+```json
+{
+  "compraId": 12,
+  "importe": 50000.00,
+  "fechaPago": "2026-12-03T12:00:00Z",
+  "metodo": 1,
+  "referencia": "TRX-8891",
+  "notas": "Pago parcial",
+  "claveIdempotencia": "b3f1c2d4-..."
+}
+```
+
+Rules:
+
+- `compraId: null` registers an on-account payment;
+- a non-null purchase must belong to the same supplier and must not be
+  cancelled;
+- amount must be greater than zero; overpayment is allowed and shown as
+  supplier credit;
+- `fechaPago` defaults to the server clock when omitted;
+- a repeated non-empty `claveIdempotencia` is rejected with `409`;
+- cancellation body is `{ "motivo": "..." }`; the reason is mandatory and
+  the payment remains visible as `Anulado`.
+
+Payment DTO fields: `id`, `proveedorId`, `proveedorNombre`, `compraId`,
+`compraNumero`, `fechaPago`, `importe`, `metodo`, `referencia`, `notas`,
+`usuarioId`, `usuarioNombre`, `estado`, `motivoAnulacion`, `fechaAnulacion`
+and `usuarioAnulacionNombre`.
+
+## Supplier current account
+
+```http
+GET /api/v1/proveedores/{proveedorId}/cuenta-corriente
+```
+
+Permission: `PROVEEDORES_PAGOS_VIEW`. The balance is derived on read, never
+stored:
+
+```text
+deuda = max(compras Recibidas - pagos Registrados, 0)
+saldoAFavor = max(pagos Registrados - compras Recibidas, 0)
+```
+
+Response:
+
+```json
+{
+  "proveedorId": 3,
+  "proveedorNombre": "Maderas del Sur",
+  "activo": true,
+  "totalComprasRecibidas": 154000.00,
+  "totalPagado": 50000.00,
+  "deuda": 104000.00,
+  "saldoAFavor": 0.00,
+  "compras": [ /* CompraListDto */ ],
+  "pagos": [ /* PagoProveedorDto, incluidos anulados */ ],
+  "historial": [
+    {
+      "fecha": "2026-12-02T09:30:00Z",
+      "tipo": "Compra",
+      "descripcion": "Compra C-000012",
+      "referencia": "C-000012",
+      "debe": 154000.00,
+      "haber": 0.00,
+      "saldoAcumulado": 154000.00
+    },
+    {
+      "fecha": "2026-12-03T12:00:00Z",
+      "tipo": "Pago",
+      "descripcion": "Pago a proveedor",
+      "referencia": "TRX-8891",
+      "debe": 0.00,
+      "haber": 50000.00,
+      "saldoAcumulado": 104000.00
+    }
+  ]
+}
+```
+
+The current-account response is scoped to one supplier; a payment or purchase
+of another supplier is never included. Unknown suppliers return `404`.
+
+## Status codes
+
+```text
+200 OK
+201 Created
+400 Bad Request (validation)
+403 Forbidden (missing permission)
+404 Not Found (purchase, supplier or product)
+409 Conflict (invalid transition, inactive supplier/product, concurrent
+             change, duplicate receipt, cancelled purchase, duplicate
+             idempotency key)
+```
 
 ---
 

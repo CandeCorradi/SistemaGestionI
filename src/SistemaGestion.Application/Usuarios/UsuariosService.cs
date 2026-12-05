@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using SistemaGestion.Application.Abstractions;
 using SistemaGestion.Application.Usuarios.Dtos;
 using SistemaGestion.Domain.Entities;
@@ -38,29 +39,34 @@ public sealed class UsuariosService
 
     private readonly IClienteRepository _clientes;
 
+    private readonly ILogger<UsuariosService>? _logger;
+
     public UsuariosService(
         IUsuarioRepository repository,
         IRolRepository rolRepository,
         IFirebaseUserService firebaseUsers,
-        IClienteRepository clientes)
+        IClienteRepository clientes,
+        ILogger<UsuariosService>? logger = null)
     {
         _repository = repository;
         _rolRepository = rolRepository;
         _firebaseUsers = firebaseUsers;
         _clientes = clientes;
+        _logger = logger;
     }
 
     public async Task<Result<PagedResult<UsuarioListDto>>> GetListAsync(
         int page,
         int pageSize,
         string? search,
+        bool? activo = null,
         CancellationToken cancellationToken = default)
     {
         page = page < 1 ? 1 : page;
         pageSize = pageSize < 1 ? DefaultPageSize : Math.Min(pageSize, MaxPageSize);
         search = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
 
-        var paged = await _repository.GetPagedAsync(page, pageSize, search, cancellationToken);
+        var paged = await _repository.GetPagedAsync(page, pageSize, search, activo, cancellationToken);
 
         return new PagedResult<UsuarioListDto>
         {
@@ -451,6 +457,8 @@ public sealed class UsuariosService
             }
         }
 
+        var wasActive = usuario.Activo;
+
         try
         {
             usuario.Actualizar(dto.Nombre, dto.Apellido, dto.Email, dto.Activo, dto.RolId);
@@ -461,6 +469,13 @@ public sealed class UsuariosService
         }
 
         await _repository.UpdateAsync(usuario, cancellationToken);
+
+        if (!wasActive && usuario.Activo)
+        {
+            _logger?.LogInformation(
+                "USER_REACTIVATED: usuario {UsuarioId} reactivado.",
+                usuario.Id);
+        }
 
         return UsuarioDto.From(usuario);
     }

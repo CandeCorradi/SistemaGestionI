@@ -19,10 +19,27 @@ public interface ITrabajoRealizadoImagenRepository
 
     Task<TrabajoRealizadoImagen?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
 
-    Task<int> CountByTrabajoAsync(int trabajoRealizadoId, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Siguiente posición libre de la galería (máximo actual + 1), para no
+    /// repetir un <c>Orden</c> existente.
+    /// </summary>
+    Task<int> GetNextOrderAsync(int trabajoRealizadoId, CancellationToken cancellationToken = default);
 
     Task<TrabajoRealizadoImagen> AddAsync(
         TrabajoRealizadoImagen imagen,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Persiste un cambio de referencia (reemplazo de imagen).</summary>
+    Task UpdateAsync(
+        TrabajoRealizadoImagen imagen,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Persiste el nuevo orden de la galería en una sola operación, para
+    /// que la normalización 0..n-1 no quede a medias.
+    /// </summary>
+    Task UpdateRangeAsync(
+        IReadOnlyList<TrabajoRealizadoImagen> imagenes,
         CancellationToken cancellationToken = default);
 
     Task DeleteAsync(TrabajoRealizadoImagen imagen, CancellationToken cancellationToken = default);

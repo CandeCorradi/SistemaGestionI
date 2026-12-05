@@ -319,6 +319,20 @@ public sealed class ProductosServiceTests
         Assert.Equal("NotFound.Error", result.Error.Code);
     }
 
+    [Fact]
+    public async Task Update_WithActivoTrue_ReactivatesDeactivatedProduct()
+    {
+        var (service, repository) = CreateService();
+        var seeded = repository.Seed();
+        seeded.Desactivar();
+
+        var result = await service.UpdateAsync(seeded.Id, new UpdateProductoDto(Activo: true));
+
+        Assert.True(result.IsSuccess);
+        Assert.True(result.Value.Activo);
+        Assert.True(repository.All[0].Activo);
+    }
+
     private static (ProductosService Service, FakeProductoRepository Repository) CreateService()
     {
         var repository = new FakeProductoRepository();

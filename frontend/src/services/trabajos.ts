@@ -85,3 +85,43 @@ export function eliminarTrabajoImagen(id: number, imageId: number): Promise<void
     method: 'DELETE',
   });
 }
+
+/** Reordena la galería completa; la primera imagen es la portada. */
+export function reordenarTrabajoImagenes(
+  id: number,
+  imageIds: number[],
+  signal?: AbortSignal
+): Promise<TrabajoImagen[]> {
+  return apiRequest<TrabajoImagen[]>(`/api/v1/trabajos-realizados/${id}/images/order`, {
+    method: 'PUT',
+    body: { imageIds },
+    signal,
+  });
+}
+
+/** Mueve una imagen al primer lugar de la galería. */
+export function marcarTrabajoPortada(
+  id: number,
+  imageId: number,
+  signal?: AbortSignal
+): Promise<TrabajoImagen[]> {
+  return apiRequest<TrabajoImagen[]>(
+    `/api/v1/trabajos-realizados/${id}/images/${imageId}/cover`,
+    { method: 'PUT', signal }
+  );
+}
+
+/** Reemplaza el archivo conservando Id y posición de la imagen. */
+export function reemplazarTrabajoImagen(
+  id: number,
+  imageId: number,
+  file: File,
+  signal?: AbortSignal
+): Promise<TrabajoImagen> {
+  return apiUpload<TrabajoImagen>(
+    `/api/v1/trabajos-realizados/${id}/images/${imageId}`,
+    file,
+    signal,
+    'PUT'
+  );
+}

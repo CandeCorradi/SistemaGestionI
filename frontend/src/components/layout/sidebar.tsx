@@ -25,6 +25,7 @@ const NAV_ITEMS: NavItem[] = [
     permission: 'PROVEEDORES_VIEW',
   },
   { href: '/productos', label: 'Productos', icon: 'bi-box-seam', permission: 'PRODUCTOS_VIEW' },
+  { href: '/compras', label: 'Compras', icon: 'bi-bag-check', permission: 'COMPRAS_VIEW' },
   { href: '/stock', label: 'Stock', icon: 'bi-boxes', permission: 'STOCK_VIEW' },
   {
     href: '/presupuestos',

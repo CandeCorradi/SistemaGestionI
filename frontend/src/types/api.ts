@@ -963,3 +963,187 @@ export interface ShowroomTrabajo {
   destacado: boolean;
   imagenes: TrabajoImagen[];
 }
+
+/* ------------------------------------------------------------------ */
+/* Compras a proveedor (Fase 3, api-spec §21, functional-spec §7A)     */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Ciclo de vida de una compra, serializado como número por la API.
+ * Borrador → Confirmada → Recibida; Borrador/Confirmada → Cancelada.
+ * Recibida y Cancelada son finales.
+ */
+export type EstadoCompra = 0 | 1 | 2 | 3;
+
+export const ESTADO_COMPRA_LABELS: Record<EstadoCompra, string> = {
+  0: 'Borrador',
+  1: 'Confirmada',
+  2: 'Recibida',
+  3: 'Cancelada',
+};
+
+export const ESTADO_COMPRA_BADGE: Record<EstadoCompra, string> = {
+  0: 'text-bg-secondary',
+  1: 'text-bg-primary',
+  2: 'text-bg-success',
+  3: 'text-bg-danger',
+};
+
+/** Fila del listado de compras (GET /api/v1/compras). */
+export interface CompraListItem {
+  id: number;
+  numero: string;
+  proveedorId: number;
+  proveedorNombre: string | null;
+  fecha: string;
+  estado: EstadoCompra;
+  total: number;
+  fechaRecepcion: string | null;
+}
+
+/** Línea congelada de la compra (snapshot de descripción y costo). */
+export interface CompraDetalle {
+  id: number;
+  productoId: number;
+  productoNombre: string | null;
+  productoCodigoSku: string | null;
+  descripcion: string;
+  cantidad: number;
+  costoUnitario: number;
+  subtotal: number;
+}
+
+/** Registro inmutable de una transición de estado de compra. */
+export interface CompraHistorialItem {
+  id: number;
+  estadoAnterior: EstadoCompra | null;
+  estadoNuevo: EstadoCompra;
+  fechaUtc: string;
+  usuarioId: number | null;
+  usuarioNombre: string | null;
+  comentario: string | null;
+}
+
+/** Detalle completo de una compra con saldo calculado por el backend. */
+export interface Compra extends CompraListItem {
+  usuarioId: number;
+  usuarioNombre: string | null;
+  observaciones: string | null;
+  totalPagado: number;
+  /** Saldo pendiente de la compra; nunca negativo. */
+  saldo: number;
+  fechaCreacion: string;
+  fechaConfirmacion: string | null;
+  fechaCancelacion: string | null;
+  motivoCancelacion: string | null;
+  detalles: CompraDetalle[];
+  historial: CompraHistorialItem[];
+}
+
+/** Línea de entrada para crear o editar una compra. */
+export interface CreateCompraDetalleInput {
+  productoId: number;
+  descripcion?: string | null;
+  cantidad: number;
+  costoUnitario: number;
+}
+
+export interface CreateCompraInput {
+  proveedorId: number;
+  fecha?: string | null;
+  observaciones?: string | null;
+  detalles: CreateCompraDetalleInput[];
+}
+
+export interface UpdateCompraInput {
+  proveedorId: number;
+  fecha?: string | null;
+  observaciones?: string | null;
+  detalles: CreateCompraDetalleInput[];
+}
+
+export interface CancelarCompraInput {
+  motivo?: string | null;
+}
+
+/* ------------------------------------------------------------------ */
+/* Pagos a proveedores y cuenta corriente (Fase 3, api-spec §21)       */
+/* ------------------------------------------------------------------ */
+
+/** Estado del pago a proveedor; los anulados se conservan (baja lógica). */
+export type EstadoPagoProveedor = 0 | 1;
+
+export const ESTADO_PAGO_PROVEEDOR_LABELS: Record<EstadoPagoProveedor, string> = {
+  0: 'Registrado',
+  1: 'Anulado',
+};
+
+export const ESTADO_PAGO_PROVEEDOR_BADGE: Record<EstadoPagoProveedor, string> = {
+  0: 'text-bg-success',
+  1: 'text-bg-secondary',
+};
+
+/** Pago a proveedor expuesto por la API. */
+export interface PagoProveedorItem {
+  id: number;
+  proveedorId: number;
+  proveedorNombre: string | null;
+  compraId: number | null;
+  compraNumero: string | null;
+  fechaPago: string;
+  importe: number;
+  metodo: MetodoPago;
+  referencia: string | null;
+  notas: string | null;
+  usuarioId: number;
+  usuarioNombre: string | null;
+  estado: EstadoPagoProveedor;
+  motivoAnulacion: string | null;
+  fechaAnulacion: string | null;
+  usuarioAnulacionNombre: string | null;
+}
+
+/** Registro de un pago imputado a una compra o a cuenta (CompraId null). */
+export interface CreatePagoProveedorInput {
+  compraId?: number | null;
+  importe: number;
+  fechaPago?: string | null;
+  metodo: MetodoPago;
+  referencia?: string | null;
+  notas?: string | null;
+  /** Evita duplicados por doble click o reintentos. */
+  claveIdempotencia?: string | null;
+}
+
+export interface AnularPagoProveedorInput {
+  motivo: string;
+}
+
+/** Movimiento cronológico de la cuenta corriente del proveedor. */
+export interface MovimientoCuentaProveedor {
+  fecha: string;
+  /** "Compra" (debe) o "Pago" (haber). */
+  tipo: string;
+  descripcion: string;
+  referencia: string | null;
+  debe: number;
+  haber: number;
+  saldoAcumulado: number;
+}
+
+/**
+ * Cuenta corriente del proveedor: la deuda se deriva de las compras
+ * recibidas menos los pagos válidos; nunca se almacena (AGENTS.md §16).
+ */
+export interface CuentaCorrienteProveedor {
+  proveedorId: number;
+  proveedorNombre: string;
+  activo: boolean;
+  totalComprasRecibidas: number;
+  totalPagado: number;
+  deuda: number;
+  saldoAFavor: number;
+  compras: CompraListItem[];
+  pagos: PagoProveedorItem[];
+  historial: MovimientoCuentaProveedor[];
+}

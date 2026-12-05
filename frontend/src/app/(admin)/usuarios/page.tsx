@@ -25,6 +25,7 @@ import { DataTable } from '@/components/ui/data-table';
 import { AppAlert } from '@/components/ui/app-alert';
 import { AppButton } from '@/components/ui/app-button';
 import { AppInput, AppSelect } from '@/components/ui/form-fields';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { Modal } from '@/components/ui/modal';
@@ -94,12 +95,19 @@ export default function UsuariosPage() {
     forbidden,
     search,
     setSearch,
+    active,
+    setActive,
     setPage,
     reload,
   } = usePagedList<UsuarioList>({
     fetcher: (query, signal) =>
       listUsuarios(
-        { page: query.page, pageSize: query.pageSize, search: query.search },
+        {
+          page: query.page,
+          pageSize: query.pageSize,
+          search: query.search,
+          active: query.active,
+        },
         signal
       ),
   });
@@ -115,6 +123,11 @@ export default function UsuariosPage() {
   const [editForm, setEditForm] = useState<EditForm | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  // Reactivación
+  const [reactivateTarget, setReactivateTarget] = useState<UsuarioList | null>(null);
+  const [reactivating, setReactivating] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Permisos explícitos
   const [permsUser, setPermsUser] = useState<UsuarioList | null>(null);
@@ -223,7 +236,6 @@ export default function UsuariosPage() {
   // ------------------------------------------------------------------
   // Permisos explícitos
   // ------------------------------------------------------------------
-
   const onOpenPerms = async (user: UsuarioList) => {
     setPermsUser(user);
     setPermsError(null);
@@ -273,6 +285,28 @@ export default function UsuariosPage() {
   };
 
   // ------------------------------------------------------------------
+  // Reactivación
+  // ------------------------------------------------------------------
+
+  const onReactivate = async () => {
+    if (!reactivateTarget) {
+      return;
+    }
+    setReactivating(true);
+    setActionError(null);
+    try {
+      await updateUsuario(reactivateTarget.id, { activo: true });
+      setReactivateTarget(null);
+      reload();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'No se pudo reactivar el usuario.');
+      setReactivateTarget(null);
+    } finally {
+      setReactivating(false);
+    }
+  };
+
+  // ------------------------------------------------------------------
 
   if (!can('USUARIOS_VIEW')) {
     return (
@@ -305,6 +339,12 @@ export default function UsuariosPage() {
         ) : null}
       </div>
 
+      {actionError ? (
+        <AppAlert variant="danger" onClose={() => setActionError(null)}>
+          {actionError}
+        </AppAlert>
+      ) : null}
+
       <div className="row g-3 mb-4">
         <div className="col-12 col-md-4">
           <StatCard
@@ -329,6 +369,19 @@ export default function UsuariosPage() {
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
+            <select
+              className="form-select form-select-sm"
+              style={{ width: '9rem' }}
+              value={active === undefined ? '' : String(active)}
+              onChange={(event) =>
+                setActive(event.target.value === '' ? undefined : event.target.value === 'true')
+              }
+              aria-label="Filtrar por estado"
+            >
+              <option value="">Todos</option>
+              <option value="true">Activos</option>
+              <option value="false">Inactivos</option>
+            </select>
             <AppButton variant="outline-secondary" className="btn-sm" onClick={reload}>
               <i className="bi bi-arrow-clockwise" aria-hidden="true" />
             </AppButton>
@@ -397,6 +450,15 @@ export default function UsuariosPage() {
                       >
                         <i className="bi bi-shield-check" aria-hidden="true" /> Permisos
                       </AppButton>
+                      {!user.activo ? (
+                        <AppButton
+                          variant="outline-success"
+                          className="btn-sm"
+                          onClick={() => setReactivateTarget(user)}
+                        >
+                          <i className="bi bi-arrow-counterclockwise" aria-hidden="true" /> Reactivar
+                        </AppButton>
+                      ) : null}
                     </>
                   ) : null}
                 </div>
@@ -635,6 +697,20 @@ export default function UsuariosPage() {
           Seleccionados: {selectedCodes.size} de {catalogo?.length ?? 0}
         </p>
       </Modal>
+
+      <ConfirmDialog
+        open={reactivateTarget !== null}
+        title="Reactivar usuario"
+        message={
+          reactivateTarget
+            ? `${reactivateTarget.email} volverá a estar activo y podrá iniciar sesión con sus permisos actuales.`
+            : ''
+        }
+        confirmLabel="Reactivar"
+        loading={reactivating}
+        onConfirm={() => void onReactivate()}
+        onCancel={() => setReactivateTarget(null)}
+      />
     </>
   );
 }

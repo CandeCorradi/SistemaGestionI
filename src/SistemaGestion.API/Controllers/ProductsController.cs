@@ -193,6 +193,74 @@ public class ProductsController : ControllerBase
     }
 
     /// <summary>
+    /// Reordena la galería completa (la primera imagen es la portada) y
+    /// normaliza el orden a 0..n-1.
+    /// </summary>
+    [HttpPut("{id:int}/images/order")]
+    [RequirePermission(Permisos.ProductosUpdate)]
+    [ProducesResponseType(typeof(IReadOnlyList<ProductoImagenDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ReorderImages(
+        int id,
+        [FromBody] ReorderImagesDto request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _productosService.ReorderImagesAsync(
+            id, request.ImageIds, cancellationToken);
+
+        return ToHttpResult(result, Ok);
+    }
+
+    /// <summary>Mueve la imagen al primer lugar de la galería (portada).</summary>
+    [HttpPut("{id:int}/images/{imageId:int}/cover")]
+    [RequirePermission(Permisos.ProductosUpdate)]
+    [ProducesResponseType(typeof(IReadOnlyList<ProductoImagenDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> SetCoverImage(
+        int id,
+        int imageId,
+        CancellationToken cancellationToken)
+    {
+        var result = await _productosService.SetCoverImageAsync(id, imageId, cancellationToken);
+
+        return ToHttpResult(result, Ok);
+    }
+
+    /// <summary>
+    /// Reemplaza el archivo de una imagen conservando su Id y posición.
+    /// Valida extensión, MIME type y tamaño (≤ 5 MB) en backend.
+    /// </summary>
+    [HttpPut("{id:int}/images/{imageId:int}")]
+    [RequestSizeLimit(MaxImageRequestBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxImageRequestBytes)]
+    [RequirePermission(Permisos.ProductosUpdate)]
+    [ProducesResponseType(typeof(ProductoImagenDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> ReplaceImage(
+        int id,
+        int imageId,
+        [FromForm] IFormFile? file,
+        CancellationToken cancellationToken)
+    {
+        if (file is null)
+        {
+            return Problem(
+                statusCode: StatusCodes.Status400BadRequest,
+                title: "Validation.Error",
+                detail: "Debés adjuntar un archivo de imagen.");
+        }
+
+        await using var stream = file.OpenReadStream();
+        var result = await _productosService.ReplaceImageAsync(
+            id, imageId, file.FileName, file.ContentType, stream, file.Length, cancellationToken);
+
+        return ToHttpResult(result, Ok);
+    }
+
+    /// <summary>
     /// Tope del formulario multipart: imagen (5 MB) + margen de metadatos.
     /// </summary>
     private const long MaxImageRequestBytes = ProductosService.MaxImageBytes + 64 * 1024;

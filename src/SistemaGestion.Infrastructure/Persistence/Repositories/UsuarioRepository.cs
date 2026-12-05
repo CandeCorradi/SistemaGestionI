@@ -22,9 +22,15 @@ public sealed class UsuarioRepository : IUsuarioRepository
         int page,
         int pageSize,
         string? search,
+        bool? activo = null,
         CancellationToken cancellationToken = default)
     {
         var query = _context.Usuarios.AsNoTracking();
+
+        if (activo.HasValue)
+        {
+            query = query.Where(u => u.Activo == activo.Value);
+        }
 
         if (!string.IsNullOrWhiteSpace(search))
         {

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using SistemaGestion.Application.Abstractions;
 using SistemaGestion.Application.Proveedores.Dtos;
 using SistemaGestion.Domain.Entities;
@@ -23,9 +24,14 @@ public sealed class ProveedoresService
 
     private readonly IProveedorRepository _repository;
 
-    public ProveedoresService(IProveedorRepository repository)
+    private readonly ILogger<ProveedoresService>? _logger;
+
+    public ProveedoresService(
+        IProveedorRepository repository,
+        ILogger<ProveedoresService>? logger = null)
     {
         _repository = repository;
+        _logger = logger;
     }
 
     public async Task<Result<PagedResult<ProveedorListDto>>> GetListAsync(
@@ -121,6 +127,8 @@ public sealed class ProveedoresService
             }
         }
 
+        var wasActive = proveedor.Activo;
+
         try
         {
             proveedor.Actualizar(
@@ -138,6 +146,13 @@ public sealed class ProveedoresService
         }
 
         await _repository.UpdateAsync(proveedor, cancellationToken);
+
+        if (!wasActive && proveedor.Activo)
+        {
+            _logger?.LogInformation(
+                "SUPPLIER_REACTIVATED: proveedor {ProveedorId} reactivado.",
+                proveedor.Id);
+        }
 
         return ProveedorDto.From(proveedor);
     }

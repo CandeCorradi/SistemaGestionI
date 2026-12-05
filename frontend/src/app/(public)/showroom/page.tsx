@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { listShowroom } from '@/services/showroom';
 import { usePagedList, type PagedQuery } from '@/hooks/usePagedList';
 import { useCart } from '@/features/carrito/cart-provider';
+import { useCartEntry } from '@/features/carrito/use-cart-entry';
 import type { ShowroomItem } from '@/types/api';
 import { PanelCard } from '@/components/ui/cards';
 import { AppAlert } from '@/components/ui/app-alert';
@@ -25,7 +26,8 @@ import { PublicPageHeader } from '@/components/layout/public-page-header';
 export default function ShowroomPage() {
   const [categoria, setCategoria] = useState('');
   const [addedId, setAddedId] = useState<number | null>(null);
-  const { addItem, openCart } = useCart();
+  const { openCart } = useCart();
+  const { add } = useCartEntry();
 
   // Al volver del login con ?cart=1 se reabre el carrito para completar la
   // compra sin que el visitante tenga que buscarlo de nuevo. El parámetro se
@@ -46,13 +48,16 @@ export default function ShowroomPage() {
   }, [openCart]);
 
   function handleAdd(item: ShowroomItem) {
-    addItem({
+    const result = add({
       id: item.id,
       nombre: item.nombre,
       categoria: item.categoria,
       tipoMueble: item.tipoMueble,
       imagenUrl: item.imagenUrl,
     });
+    if (result !== 'added') {
+      return;
+    }
     setAddedId(item.id);
     window.setTimeout(
       () => setAddedId((current) => (current === item.id ? null : current)),

@@ -337,6 +337,77 @@ public sealed class TrabajosRealizadosApiTests : IClassFixture<TrabajosRealizado
         Assert.Equal(imagenesBefore, Imagenes.All.Count);
     }
 
+    // ------------------------------------------------------------------
+    // Orden, portada y reemplazo (Fase 2)
+    // ------------------------------------------------------------------
+
+    [Fact]
+    public async Task ReorderImages_Valid_NormalizesOrder()
+    {
+        var trabajo = Trabajos.Seed();
+        var primera = Imagenes.Seed(trabajo.Id, $"trabajos/{trabajo.Id}/a.png", orden: 0);
+        var segunda = Imagenes.Seed(trabajo.Id, $"trabajos/{trabajo.Id}/b.png", orden: 1);
+
+        var request = AuthenticatedRequest(
+            HttpMethod.Put, $"/api/v1/trabajos-realizados/{trabajo.Id}/images/order");
+        request.Content = Json(new { imageIds = new[] { segunda.Id, primera.Id } });
+
+        var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var items = body.RootElement.EnumerateArray().ToList();
+        Assert.Equal(segunda.Id, items[0].GetProperty("id").GetInt32());
+        Assert.Equal(0, items[0].GetProperty("orden").GetInt32());
+        Assert.Equal(primera.Id, items[1].GetProperty("id").GetInt32());
+        Assert.Equal(1, items[1].GetProperty("orden").GetInt32());
+    }
+
+    [Fact]
+    public async Task SetCoverImage_Valid_MovesImageFirst()
+    {
+        var trabajo = Trabajos.Seed();
+        var primera = Imagenes.Seed(trabajo.Id, $"trabajos/{trabajo.Id}/a.png", orden: 0);
+        var segunda = Imagenes.Seed(trabajo.Id, $"trabajos/{trabajo.Id}/b.png", orden: 1);
+
+        var request = AuthenticatedRequest(
+            HttpMethod.Put,
+            $"/api/v1/trabajos-realizados/{trabajo.Id}/images/{segunda.Id}/cover");
+
+        var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var items = body.RootElement.EnumerateArray().ToList();
+        Assert.Equal(segunda.Id, items[0].GetProperty("id").GetInt32());
+        Assert.Equal(primera.Id, items[1].GetProperty("id").GetInt32());
+        Assert.Equal(0, items[0].GetProperty("orden").GetInt32());
+        Assert.Equal(1, items[1].GetProperty("orden").GetInt32());
+    }
+
+    [Fact]
+    public async Task ReplaceImage_Valid_ReturnsOkAndDeletesPreviousObject()
+    {
+        var trabajo = Trabajos.Seed();
+        var imagen = Imagenes.Seed(trabajo.Id, $"trabajos/{trabajo.Id}/vieja.png", orden: 0);
+        var deletesBefore = Storage.DeletedPaths.Count;
+
+        var request = AuthenticatedRequest(
+            HttpMethod.Put,
+            $"/api/v1/trabajos-realizados/{trabajo.Id}/images/{imagen.Id}");
+        request.Content = ImageContent("nueva.png", [137, 80, 78, 71]);
+
+        var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var newPath = Assert.Single(
+            Storage.UploadedPaths.Skip(Math.Max(0, Storage.UploadedPaths.Count - 1)));
+        Assert.StartsWith($"trabajos/{trabajo.Id}/", newPath);
+        Assert.Equal(newPath, imagen.Path);
+        Assert.Equal(deletesBefore + 1, Storage.DeletedPaths.Count);
+        Assert.Equal($"trabajos/{trabajo.Id}/vieja.png", Storage.DeletedPaths.Last());
+    }
+
     private sealed class TokenStubFirebaseAuthService : IFirebaseAuthService
     {
         public Task<FirebaseAuthResult?> VerifyTokenAsync(

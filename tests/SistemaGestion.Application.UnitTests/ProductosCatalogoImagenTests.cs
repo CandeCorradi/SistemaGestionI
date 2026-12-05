@@ -397,6 +397,211 @@ public sealed class ProductosCatalogoImagenTests
     }
 
     // ------------------------------------------------------------------
+    // Imágenes — reordenar, portada y reemplazo (Fase 2)
+    // ------------------------------------------------------------------
+
+    [Fact]
+    public async Task ReorderImages_NormalizesOrderToConsecutiveFromZero()
+    {
+        var ctx = CreateContext();
+        var producto = ctx.Repo.Seed();
+        var a = ctx.Imagenes.Seed(producto.Id, $"productos/{producto.Id}/a.jpg", orden: 0);
+        var b = ctx.Imagenes.Seed(producto.Id, $"productos/{producto.Id}/b.jpg", orden: 2);
+        var c = ctx.Imagenes.Seed(producto.Id, $"productos/{producto.Id}/c.jpg", orden: 2);
+
+        var result = await ctx.Service.ReorderImagesAsync(
+            producto.Id, new[] { c.Id, a.Id, b.Id });
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal([c.Id, a.Id, b.Id], result.Value.Select(i => i.Id));
+        Assert.Equal([0, 1, 2], result.Value.Select(i => i.Orden));
+        Assert.Equal(0, c.Orden);
+        Assert.Equal(1, a.Orden);
+        Assert.Equal(2, b.Orden);
+    }
+
+    [Fact]
+    public async Task ReorderImages_UnknownProduct_ReturnsNotFound()
+    {
+        var ctx = CreateContext();
+
+        var result = await ctx.Service.ReorderImagesAsync(999, [1]);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("NotFound.Error", result.Error.Code);
+    }
+
+    [Fact]
+    public async Task ReorderImages_WithoutImages_ReturnsValidation()
+    {
+        var ctx = CreateContext();
+        var producto = ctx.Repo.Seed();
+
+        var result = await ctx.Service.ReorderImagesAsync(producto.Id, []);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Validation.Error", result.Error.Code);
+    }
+
+    [Fact]
+    public async Task ReorderImages_WithIncompleteList_ReturnsValidation()
+    {
+        var ctx = CreateContext();
+        var producto = ctx.Repo.Seed();
+        var a = ctx.Imagenes.Seed(producto.Id, orden: 0);
+        ctx.Imagenes.Seed(producto.Id, orden: 1);
+
+        var result = await ctx.Service.ReorderImagesAsync(producto.Id, new[] { a.Id });
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Validation.Error", result.Error.Code);
+        Assert.Equal(0, a.Orden);
+    }
+
+    [Fact]
+    public async Task ReorderImages_WithForeignImage_ReturnsValidation()
+    {
+        var ctx = CreateContext();
+        var producto = ctx.Repo.Seed();
+        var otro = ctx.Repo.Seed();
+        var a = ctx.Imagenes.Seed(producto.Id, orden: 0);
+        var ajena = ctx.Imagenes.Seed(otro.Id, orden: 0);
+
+        var result = await ctx.Service.ReorderImagesAsync(producto.Id, new[] { a.Id, ajena.Id });
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Validation.Error", result.Error.Code);
+    }
+
+    [Fact]
+    public async Task ReorderImages_WithDuplicates_ReturnsValidation()
+    {
+        var ctx = CreateContext();
+        var producto = ctx.Repo.Seed();
+        var a = ctx.Imagenes.Seed(producto.Id, orden: 0);
+        ctx.Imagenes.Seed(producto.Id, orden: 1);
+
+        var result = await ctx.Service.ReorderImagesAsync(producto.Id, new[] { a.Id, a.Id });
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Validation.Error", result.Error.Code);
+    }
+
+    [Fact]
+    public async Task SetCover_MovesImageFirstAndNormalizes()
+    {
+        var ctx = CreateContext();
+        var producto = ctx.Repo.Seed();
+        var a = ctx.Imagenes.Seed(producto.Id, $"productos/{producto.Id}/a.jpg", orden: 0);
+        var b = ctx.Imagenes.Seed(producto.Id, $"productos/{producto.Id}/b.jpg", orden: 1);
+        var c = ctx.Imagenes.Seed(producto.Id, $"productos/{producto.Id}/c.jpg", orden: 2);
+
+        var result = await ctx.Service.SetCoverImageAsync(producto.Id, c.Id);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal([c.Id, a.Id, b.Id], result.Value.Select(i => i.Id));
+        Assert.Equal([0, 1, 2], result.Value.Select(i => i.Orden));
+    }
+
+    [Fact]
+    public async Task SetCover_UnknownImage_ReturnsNotFound()
+    {
+        var ctx = CreateContext();
+        var producto = ctx.Repo.Seed();
+        ctx.Imagenes.Seed(producto.Id, orden: 0);
+
+        var result = await ctx.Service.SetCoverImageAsync(producto.Id, 999);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("NotFound.Error", result.Error.Code);
+    }
+
+    [Fact]
+    public async Task ReplaceImage_UploadsNewPathKeepingIdAndOrderAndDeletesOld()
+    {
+        var ctx = CreateContext();
+        var producto = ctx.Repo.Seed();
+        var imagen = ctx.Imagenes.Seed(producto.Id, $"productos/{producto.Id}/vieja.jpg", orden: 0);
+        var oldPath = imagen.Path;
+
+        var result = await ctx.Service.ReplaceImageAsync(
+            producto.Id, imagen.Id, "nueva.png", DefaultContentType, NewStream(), 10);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(imagen.Id, result.Value.Id);
+        Assert.Equal(0, result.Value.Orden);
+        var newPath = Assert.Single(ctx.Storage.UploadedPaths);
+        Assert.StartsWith($"productos/{producto.Id}/", newPath);
+        Assert.EndsWith(".png", newPath);
+        Assert.Equal(newPath, imagen.Path);
+        Assert.Equal(oldPath, Assert.Single(ctx.Storage.DeletedPaths));
+        Assert.Single(ctx.Imagenes.All);
+    }
+
+    [Fact]
+    public async Task ReplaceImage_UnknownImage_ReturnsNotFound()
+    {
+        var ctx = CreateContext();
+        var producto = ctx.Repo.Seed();
+
+        var result = await ctx.Service.ReplaceImageAsync(
+            producto.Id, 999, "nueva.png", DefaultContentType, NewStream(), 10);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("NotFound.Error", result.Error.Code);
+        Assert.Empty(ctx.Storage.UploadedPaths);
+    }
+
+    [Fact]
+    public async Task ReplaceImage_OfAnotherProduct_ReturnsNotFound()
+    {
+        var ctx = CreateContext();
+        var productoA = ctx.Repo.Seed();
+        var productoB = ctx.Repo.Seed();
+        var imagen = ctx.Imagenes.Seed(productoA.Id);
+
+        var result = await ctx.Service.ReplaceImageAsync(
+            productoB.Id, imagen.Id, "nueva.png", DefaultContentType, NewStream(), 10);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("NotFound.Error", result.Error.Code);
+        Assert.Empty(ctx.Storage.UploadedPaths);
+        Assert.Equal(imagen.Path, ctx.Imagenes.All.Single().Path);
+    }
+
+    [Fact]
+    public async Task ReplaceImage_InvalidExtension_ReturnsValidation()
+    {
+        var ctx = CreateContext();
+        var producto = ctx.Repo.Seed();
+        var imagen = ctx.Imagenes.Seed(producto.Id);
+
+        var result = await ctx.Service.ReplaceImageAsync(
+            producto.Id, imagen.Id, "archivo.exe", "application/octet-stream", NewStream(), 10);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Validation.Error", result.Error.Code);
+        Assert.Empty(ctx.Storage.UploadedPaths);
+    }
+
+    [Fact]
+    public async Task ReplaceImage_WhenPersistFails_DeletesNewObjectAndKeepsReference()
+    {
+        var ctx = CreateContext();
+        var producto = ctx.Repo.Seed();
+        var imagen = ctx.Imagenes.Seed(producto.Id, $"productos/{producto.Id}/vieja.jpg", orden: 0);
+        var oldPath = imagen.Path;
+        ctx.Imagenes.ThrowOnUpdate = true;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => ctx.Service.ReplaceImageAsync(
+            producto.Id, imagen.Id, "nueva.png", DefaultContentType, NewStream(), 10));
+
+        var newPath = Assert.Single(ctx.Storage.UploadedPaths);
+        Assert.Equal(newPath, Assert.Single(ctx.Storage.DeletedPaths));
+        Assert.NotEqual(newPath, oldPath);
+    }
+
+    // ------------------------------------------------------------------
     // Helpers
     // ------------------------------------------------------------------
 

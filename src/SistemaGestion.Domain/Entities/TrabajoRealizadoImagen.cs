@@ -52,4 +52,34 @@ public class TrabajoRealizadoImagen : EntityBase
             FechaCreacion = DateTime.UtcNow,
         };
     }
+
+    /// <summary>
+    /// Cambia la posición de exhibición. El orden 0 es siempre la portada;
+    /// la normalización 0..n-1 la garantiza el caso de uso (reordenar).
+    /// </summary>
+    public void ActualizarOrden(int orden)
+    {
+        if (orden < 0)
+        {
+            throw new ArgumentException("El orden de la imagen no puede ser negativo.", nameof(orden));
+        }
+
+        Orden = orden;
+    }
+
+    /// <summary>Reemplaza la referencia al objeto del storage (conserva el Id y el orden).</summary>
+    public void ActualizarPath(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            throw new ArgumentException("La ruta de la imagen es obligatoria.", nameof(path));
+        }
+
+        if (path.Trim().Length > 500)
+        {
+            throw new ArgumentException("La ruta de la imagen no puede superar 500 caracteres.", nameof(path));
+        }
+
+        Path = path.Trim();
+    }
 }

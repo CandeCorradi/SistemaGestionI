@@ -357,6 +357,146 @@ public sealed class ProductsImagesApiTests : IClassFixture<ProductsImagesApiTest
         Assert.DoesNotContain(Imagenes.All, i => i.Id == imagen.Id);
     }
 
+    // ------------------------------------------------------------------
+    // Orden, portada y reemplazo (Fase 2)
+    // ------------------------------------------------------------------
+
+    [Fact]
+    public async Task Reorder_WithoutPermission_ReturnsForbidden()
+    {
+        var producto = Productos.Seed(codigoSku: "IMG-ORDER-403");
+        var imagen = Imagenes.Seed(producto.Id, orden: 0);
+        var request = AuthenticatedRequest(
+            HttpMethod.Put,
+            $"/api/v1/products/{producto.Id}/images/order",
+            LimitedToken);
+        request.Content = JsonContent.Create(new { imageIds = new[] { imagen.Id } });
+
+        var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(0, imagen.Orden);
+    }
+
+    [Fact]
+    public async Task Reorder_Valid_NormalizesOrder()
+    {
+        var producto = Productos.Seed(codigoSku: "IMG-ORDER-OK");
+        var primera = Imagenes.Seed(producto.Id, $"productos/{producto.Id}/a.png", orden: 0);
+        var segunda = Imagenes.Seed(producto.Id, $"productos/{producto.Id}/b.png", orden: 2);
+        var tercera = Imagenes.Seed(producto.Id, $"productos/{producto.Id}/c.png", orden: 2);
+
+        var request = AuthenticatedRequest(
+            HttpMethod.Put, $"/api/v1/products/{producto.Id}/images/order");
+        request.Content = JsonContent.Create(new
+        {
+            imageIds = new[] { tercera.Id, primera.Id, segunda.Id },
+        });
+
+        var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var items = body.RootElement.EnumerateArray().ToList();
+        Assert.Equal(3, items.Count);
+        Assert.Equal(tercera.Id, items[0].GetProperty("id").GetInt32());
+        Assert.Equal(primera.Id, items[1].GetProperty("id").GetInt32());
+        Assert.Equal(segunda.Id, items[2].GetProperty("id").GetInt32());
+        Assert.Equal(0, items[0].GetProperty("orden").GetInt32());
+        Assert.Equal(1, items[1].GetProperty("orden").GetInt32());
+        Assert.Equal(2, items[2].GetProperty("orden").GetInt32());
+    }
+
+    [Fact]
+    public async Task Reorder_WithIncompleteList_ReturnsBadRequest()
+    {
+        var producto = Productos.Seed(codigoSku: "IMG-ORDER-BAD");
+        var imagen = Imagenes.Seed(producto.Id, orden: 0);
+        Imagenes.Seed(producto.Id, orden: 1);
+
+        var request = AuthenticatedRequest(
+            HttpMethod.Put, $"/api/v1/products/{producto.Id}/images/order");
+        request.Content = JsonContent.Create(new { imageIds = new[] { imagen.Id } });
+
+        var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("Validation.Error", body.RootElement.GetProperty("title").GetString());
+    }
+
+    [Fact]
+    public async Task SetCover_Valid_MovesImageFirst()
+    {
+        var producto = Productos.Seed(codigoSku: "IMG-COVER-OK");
+        var primera = Imagenes.Seed(producto.Id, $"productos/{producto.Id}/a.png", orden: 0);
+        var segunda = Imagenes.Seed(producto.Id, $"productos/{producto.Id}/b.png", orden: 1);
+        var tercera = Imagenes.Seed(producto.Id, $"productos/{producto.Id}/c.png", orden: 2);
+
+        var request = AuthenticatedRequest(
+            HttpMethod.Put,
+            $"/api/v1/products/{producto.Id}/images/{tercera.Id}/cover");
+
+        var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var items = body.RootElement.EnumerateArray().ToList();
+        Assert.Equal(tercera.Id, items[0].GetProperty("id").GetInt32());
+        Assert.Equal(0, items[0].GetProperty("orden").GetInt32());
+        Assert.Equal(primera.Id, items[1].GetProperty("id").GetInt32());
+        Assert.Equal(segunda.Id, items[2].GetProperty("id").GetInt32());
+        Assert.Equal(1, items[1].GetProperty("orden").GetInt32());
+        Assert.Equal(2, items[2].GetProperty("orden").GetInt32());
+    }
+
+    [Fact]
+    public async Task Replace_WithoutPermission_ReturnsForbiddenAndKeepsReference()
+    {
+        var producto = Productos.Seed(codigoSku: "IMG-REPLACE-403");
+        var imagen = Imagenes.Seed(producto.Id, $"productos/{producto.Id}/vieja.png", orden: 0);
+        var uploadsBefore = Storage.UploadedPaths.Count;
+        var request = AuthenticatedRequest(
+            HttpMethod.Put,
+            $"/api/v1/products/{producto.Id}/images/{imagen.Id}",
+            LimitedToken);
+        request.Content = ImageContent("nueva.png", [1, 2, 3]);
+
+        var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(uploadsBefore, Storage.UploadedPaths.Count);
+        Assert.Equal($"productos/{producto.Id}/vieja.png", imagen.Path);
+    }
+
+    [Fact]
+    public async Task Replace_Valid_ReturnsOkAndDeletesPreviousObject()
+    {
+        var producto = Productos.Seed(codigoSku: "IMG-REPLACE-OK");
+        var imagen = Imagenes.Seed(producto.Id, $"productos/{producto.Id}/vieja.png", orden: 0);
+        var deletesBefore = Storage.DeletedPaths.Count;
+        var request = AuthenticatedRequest(
+            HttpMethod.Put, $"/api/v1/products/{producto.Id}/images/{imagen.Id}");
+        request.Content = ImageContent("nueva.png", [137, 80, 78, 71]);
+
+        var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var newPath = Assert.Single(
+            Storage.UploadedPaths.Skip(Math.Max(0, Storage.UploadedPaths.Count - 1)));
+        Assert.StartsWith($"productos/{producto.Id}/", newPath);
+        Assert.EndsWith(".png", newPath);
+        Assert.Equal(newPath, imagen.Path);
+        Assert.Equal(0, imagen.Orden);
+        Assert.Equal(deletesBefore + 1, Storage.DeletedPaths.Count);
+        Assert.Equal($"productos/{producto.Id}/vieja.png", Storage.DeletedPaths.Last());
+
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(imagen.Id, body.RootElement.GetProperty("id").GetInt32());
+        Assert.Equal($"{Storage.BaseUrl}/{newPath}", body.RootElement.GetProperty("url").GetString());
+    }
+
     private sealed class TokenStubFirebaseAuthService : IFirebaseAuthService
     {
         public Task<FirebaseAuthResult?> VerifyTokenAsync(

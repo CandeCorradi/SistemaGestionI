@@ -10,7 +10,7 @@ import { useCallback, useState } from 'react';
 import { useAuth } from '@/features/auth/auth-provider';
 import { ProductoFormModal } from '@/features/productos/producto-form-modal';
 import { ProductImagesModal } from '@/features/productos/product-images-modal';
-import { deactivateProducto, getProducto, listProductos } from '@/services/productos';
+import { deactivateProducto, getProducto, listProductos, updateProducto } from '@/services/productos';
 import { usePagedList, type PagedQuery } from '@/hooks/usePagedList';
 import { formatMoney } from '@/lib/format';
 import { TIPO_PRODUCTO_LABELS, type Producto, type ProductoList, type TipoProducto } from '@/types/api';
@@ -69,6 +69,7 @@ export default function ProductosPage() {
   const [editing, setEditing] = useState<Producto | null>(null);
   const [imagesTarget, setImagesTarget] = useState<ProductoList | null>(null);
   const [confirmTarget, setConfirmTarget] = useState<ProductoList | null>(null);
+  const [reactivateTarget, setReactivateTarget] = useState<ProductoList | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -109,6 +110,24 @@ export default function ProductosPage() {
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'No se pudo desactivar el producto.');
       setConfirmTarget(null);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function confirmReactivate() {
+    if (!reactivateTarget) {
+      return;
+    }
+    setSaving(true);
+    setActionError(null);
+    try {
+      await updateProducto(reactivateTarget.id, { activo: true });
+      setReactivateTarget(null);
+      list.reload();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'No se pudo reactivar el producto.');
+      setReactivateTarget(null);
     } finally {
       setSaving(false);
     }
@@ -315,6 +334,16 @@ export default function ProductosPage() {
                       <i className="bi bi-archive" aria-hidden="true" />
                     </button>
                   ) : null}
+                  {can('PRODUCTOS_UPDATE') && !row.activo ? (
+                    <button
+                      type="button"
+                      className="btn btn-outline-success"
+                      title="Reactivar"
+                      onClick={() => setReactivateTarget(row)}
+                    >
+                      <i className="bi bi-arrow-counterclockwise" aria-hidden="true" />
+                    </button>
+                  ) : null}
                 </div>
               )}
             />
@@ -363,6 +392,20 @@ export default function ProductosPage() {
         loading={saving}
         onConfirm={() => void confirmDeactivate()}
         onCancel={() => setConfirmTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={reactivateTarget !== null}
+        title="Reactivar producto"
+        message={
+          reactivateTarget
+            ? `"${reactivateTarget.nombre}" (${reactivateTarget.codigoSku}) volverá a estar disponible en el catálogo y para nuevas ventas.`
+            : ''
+        }
+        confirmLabel="Reactivar"
+        loading={saving}
+        onConfirm={() => void confirmReactivate()}
+        onCancel={() => setReactivateTarget(null)}
       />
     </>
   );

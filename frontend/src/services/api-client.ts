@@ -135,9 +135,15 @@ export interface DownloadedFile {
 /**
  * Sube un archivo multipart autenticado (imágenes de producto,
  * api-spec §13): el navegador arma el Content-Type con el boundary,
- * por eso no se fija cabecera manualmente.
+ * por eso no se fija cabecera manualmente. `method` permite reutilizarla
+ * para reemplazar una imagen (PUT).
  */
-export async function apiUpload<T>(path: string, file: File, signal?: AbortSignal): Promise<T> {
+export async function apiUpload<T>(
+  path: string,
+  file: File,
+  signal?: AbortSignal,
+  method: 'POST' | 'PUT' = 'POST'
+): Promise<T> {
   const headers: Record<string, string> = {};
   const token = tokenGetter ? await tokenGetter() : null;
   if (token) {
@@ -148,7 +154,7 @@ export async function apiUpload<T>(path: string, file: File, signal?: AbortSigna
   form.append('file', file);
 
   const response = await fetch(`${API_BASE_URL}${path}`, {
-    method: 'POST',
+    method,
     headers,
     body: form,
     signal,

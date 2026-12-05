@@ -208,6 +208,20 @@ public sealed class ClientesServiceTests
         Assert.Equal("NotFound.Error", result.Error.Code);
     }
 
+    [Fact]
+    public async Task Update_WithActivoTrue_ReactivatesDeactivatedClient()
+    {
+        var (service, repository) = CreateService();
+        var seeded = repository.Seed("maria@mail.com");
+        seeded.Desactivar();
+
+        var result = await service.UpdateAsync(seeded.Id, new UpdateClienteDto(Activo: true));
+
+        Assert.True(result.IsSuccess);
+        Assert.True(result.Value.Activo);
+        Assert.True(repository.All[0].Activo);
+    }
+
     private static (ClientesService Service, FakeClienteRepository Repository) CreateService()
     {
         var repository = new FakeClienteRepository();

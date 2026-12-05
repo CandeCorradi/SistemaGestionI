@@ -241,6 +241,20 @@ public sealed class ProveedoresServiceTests
         Assert.Equal("NotFound.Error", result.Error.Code);
     }
 
+    [Fact]
+    public async Task Update_WithActivoTrue_ReactivatesDeactivatedSupplier()
+    {
+        var (service, repository) = CreateService();
+        var seeded = repository.Seed();
+        seeded.Desactivar();
+
+        var result = await service.UpdateAsync(seeded.Id, new UpdateProveedorDto(Activo: true));
+
+        Assert.True(result.IsSuccess);
+        Assert.True(result.Value.Activo);
+        Assert.True(repository.All[0].Activo);
+    }
+
     private static (ProveedoresService Service, FakeProveedorRepository Repository) CreateService()
     {
         var repository = new FakeProveedorRepository();

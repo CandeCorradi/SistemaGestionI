@@ -40,9 +40,10 @@ public class UsersController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = UsuariosService.DefaultPageSize,
         [FromQuery] string? search = null,
+        [FromQuery] bool? active = null,
         CancellationToken cancellationToken = default)
     {
-        var result = await _usuariosService.GetListAsync(page, pageSize, search, cancellationToken);
+        var result = await _usuariosService.GetListAsync(page, pageSize, search, active, cancellationToken);
 
         return ToHttpResult(result, Ok);
     }

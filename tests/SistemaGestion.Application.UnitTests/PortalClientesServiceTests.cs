@@ -452,7 +452,7 @@ public sealed class PortalClientesServiceTests
             => Task.FromResult<Usuario?>(null);
 
         public Task<PagedResult<Usuario>> GetPagedAsync(
-            int page, int pageSize, string? search, CancellationToken cancellationToken = default)
+            int page, int pageSize, string? search, bool? activo = null, CancellationToken cancellationToken = default)
             => Task.FromResult(new PagedResult<Usuario>());
 
         public Task<Usuario?> GetByIdAsync(int id, CancellationToken cancellationToken = default)

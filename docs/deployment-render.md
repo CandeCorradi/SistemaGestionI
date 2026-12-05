@@ -77,6 +77,15 @@ Se carga en Render como `ConnectionStrings__DefaultConnection`.
    **del mismo proyecto**: una key de otro proyecto se rechaza con
    401/400 (`Invalid Compact JWS` o `headers must have required property
    'authorization'`).
+
+   `SUPABASE_URL` debe ser la **URL raíz del proyecto**
+   (`https://<ref>.supabase.co`), **sin** `/rest/v1` ni `/storage/v1`. La
+   API compone las rutas de Storage sobre esa base; con un sufijo de API
+   las URLs públicas quedan mal formadas y las imágenes responden 401. La
+   API valida la configuración al arrancar y registra
+   `STORAGE_CONFIG_INVALID` con el motivo si detecta ese caso (falla rápido
+   en lugar de publicar URLs rotas). Si ya estaba cargada con `/rest/v1`,
+   corregir el valor y guardar para forzar el redeploy.
 5. Guardar en Render para forzar el redeploy: la API lee estas variables
    una sola vez al arrancar.
 
@@ -315,3 +324,231 @@ Access-Control-Request-Method: GET
 | Storage 404 al subir | Bucket inexistente en el proyecto de la URL | Crear `productos` en ese proyecto |
 | Migraciones fallan al arrancar | Cadena con Transaction pooler | Usar Session pooler (5432) |
 | El panel no muestra opciones | Usuario con rol `Cliente` | Actualizar `RolId = 1` (§6) |
+
+---
+
+## 11. Importación de datos demo (DRY-RUN y APPLY)
+
+La importación desde la base local se prepara con estos archivos:
+
+```text
+scripts/import-demo-dryrun.sql   DRY-RUN aprobado (siempre ROLLBACK)
+scripts/import-demo-precheck.sql Solo lectura: baseline antes del apply
+scripts/import-demo-apply.sql    APPLY real (63 registros, COMMIT)
+scripts/run-import-dryrun.ps1    Ejecutor del DRY-RUN
+scripts/run-import-apply.ps1     Ejecutor del precheck y del APPLY
+```
+
+El DRY-RUN **siempre** termina en `ROLLBACK`: no persiste cambios y se conserva
+como referencia de auditoría. El APPLY deriva de él y sólo agrega lo necesario
+para persistir: guarda de confirmación, sincronización de secuencias y COMMIT.
+
+### 11.1 Variable de conexión
+
+La API lee `ConnectionStrings:DefaultConnection`
+(`src/SistemaGestion.API/Program.cs` y
+`src/SistemaGestion.Infrastructure/DependencyInjection.cs`), que en el entorno
+corresponde a:
+
+```text
+ConnectionStrings__DefaultConnection
+```
+
+`LocalEnvFileLoader` traduce `DATABASE_CONNECTION_STRING` del `.env` a esa
+clave **solo si la variable de entorno no existe**. El envoltorio respeta ese
+mismo orden y, si no encuentra ninguna, pide la cadena de forma enmascarada.
+
+### 11.2 Ejecución
+
+```powershell
+# Opción A (recomendada): el script pide la cadena y no la muestra
+.\scripts\run-import-dryrun.ps1
+
+# Opción B: cadena en un archivo de texto fuera del repositorio
+.\scripts\run-import-dryrun.ps1 -CadenaArchivo "$env:USERPROFILE\.sg\conn.txt"
+
+# Opción C: variable definida entre comillas simples (nunca sin comillas)
+$env:ConnectionStrings__DefaultConnection = 'Host=...;Password=a&b$c'
+.\scripts\run-import-dryrun.ps1
+```
+
+> No escribas la cadena como expresión suelta: `&` y `$` los interpreta
+> PowerShell antes de llegar al script (`ParserError: No se permite usar el
+> carácter de Y comercial`). El prompt, `-CadenaArchivo` y las comillas
+> simples entregan el texto literal.
+
+Si la contraseña contiene `;` o espacios, en la cadena Key=Value va entre
+comillas: `Password='a;b c'`. Para incluir una comilla simple se duplica:
+`Password='a''b'`. En formato URI, percent-encode (`&` → `%26`, `$` → `%24`,
+`%` → `%25`, `;` → `%3B`, espacio → `%20`).
+
+Reglas del envoltorio:
+
+- Traduce la cadena de Npgsql a variables `PG*` de libpq: normaliza
+  `SSL Mode` (`Require` → `require`, `VerifyCA` → `verify-ca`,
+  `VerifyFull` → `verify-full`, …) y mapea `Timeout`, `Application Name`,
+  `Search Path`, `Target Session Attributes` y certificados. Con `-Plan`
+  muestra el mapeo sin conectarse.
+- Rechaza el **Transaction pooler** (puerto 6543): el DRY-RUN usa tablas
+  temporales, `SET LOCAL` y `LOCK TABLE` dentro de una transacción larga.
+- Rechaza `localhost` salvo que se pase `-AllowLocal`.
+- Exige que el SQL termine en `ROLLBACK;` y no contenga un `COMMIT`
+  ejecutable.
+- No imprime ni guarda la cadena: la entrega a `psql` mediante `PGPASSWORD` y
+  la elimina al terminar. El log queda en
+  `%TEMP%\import-demo-dryrun_<fecha>.log` (sin credenciales).
+- Sale con código 0 solo si `psql` terminó bien y la sesión cerró en
+  `ROLLBACK`.
+
+### 11.3 Antes de ejecutar
+
+- Usar la cadena del **Session pooler** (5432) con `SSL Mode=Require`.
+- El script toma `LOCK TABLE ... IN EXCLUSIVE MODE`: bloquea escrituras
+  mientras corre (`lock_timeout` 15 s; aborta si no puede tomarlas). Ejecutar
+  con poco tráfico.
+- La sección 8 del SQL compara el estado real con el preflight esperado
+  (3 usuarios, 3 clientes, 1 presupuesto, Roles 5 / Permisos 41 /
+  RolPermisos 127 / 19 migraciones). Si algo cambió, aborta sin escribir.
+
+### 11.4 Precheck de solo lectura
+
+Antes del APPLY se confirma que producción sigue igual que en el DRY-RUN
+aprobado. `scripts/import-demo-precheck.sql` abre `BEGIN READ ONLY`, no
+contiene sentencias de escritura y termina en `ROLLBACK`.
+
+```powershell
+.\scripts\run-import-apply.ps1 -Precheck -CadenaArchivo "$env:USERPROFILE\.sg\conn.txt"
+```
+
+El ejecutor agrega `SET default_transaction_read_only = on`, valida que el SQL
+no contenga escrituras y falla con código 2 si aparece `PRECHECK CON
+DIFERENCIAS`, `FALTAN:` (columnas requeridas) o `SIN SECUENCIA IDENTITY`.
+
+El precheck informa:
+
+- identidad de la conexión (base, usuario, servidor, versión; sin secretos);
+- conteos actuales contra el baseline y el final esperado;
+- `last_value` / `is_called` / próximo `nextval` de las 11 secuencias;
+- contrato de columnas que el APPLY inserta;
+- duplicados de negocio y referencias huérfanas (informativos).
+
+### 11.5 APPLY (persistente)
+
+Sólo se ejecuta con autorización explícita y con el precheck en OK. Hay dos
+barreras independientes:
+
+1. El ejecutor exige `-Ejecutar -Confirmar IMPORTAR-DEMO-63`.
+2. El SQL exige `-v apply_confirm=IMPORTAR-DEMO-63` y valida el valor exacto
+   antes de abrir la transacción. Si falta o no coincide, lanza un error real
+   (`ON_ERROR_STOP` → psql termina con código 3) y no toca la base. No se usa
+   `\q`, que terminaría con código 0 y daría una falsa sensación de éxito.
+
+```powershell
+.\scripts\run-import-apply.ps1 `
+  -Ejecutar -Confirmar IMPORTAR-DEMO-63 `
+  -CadenaArchivo "$env:USERPROFILE\.sg\conn.txt"
+```
+
+Diferencias respecto del DRY-RUN:
+
+- `ON_ERROR_STOP` en la cabecera: cualquier guarda fallida aborta antes del
+  `COMMIT` y PostgreSQL lo convierte en `ROLLBACK`.
+- Se elimina el `BEGIN` redundante de la sección 16 (causa del
+  `WARNING: there is already a transaction in progress`).
+- La sección 26 ya no exige que las secuencias queden quietas: las **sincroniza**
+  con `setval(seq, MAX(Id))` dentro de la transacción y verifica que el próximo
+  `nextval` sea mayor que `MAX(Id)`. Sin esto, el primer `INSERT` de la API
+  reutilizaría un Id importado.
+- El cierre es `COMMIT;`. Después se ejecuta un bloque de verificación de solo
+  lectura que informa `POST-COMMIT: OK` o `POST-COMMIT: DESAJUSTE`.
+
+`setval` no es transaccional: si algo fallara después, quedarían huecos en la
+numeración, nunca colisiones. El bloqueo `LOCK TABLE ... IN EXCLUSIVE MODE` se
+mantiene hasta el cierre de la transacción.
+
+Validación local: el script se ejecutó de punta a punta sobre PostgreSQL 18
+con el esquema generado por las migraciones y un baseline simulado. Resultado:
+`COMMIT`, 63 filas, `POST-COMMIT: OK`, `nextval` posterior mayor que `MAX(Id)`
+en las 11 secuencias, y una segunda ejecución abortada (código 3) al detectar
+que el baseline ya no coincidía.
+
+Resultado esperado: 63 registros insertados.
+
+| Tabla | Inicial | + | Final |
+|---|---:|---:|---:|
+| Clientes | 3 | 7 | 10 |
+| Proveedores | 0 | 3 | 3 |
+| Productos | 0 | 10 | 10 |
+| ProductoImagenes | 0 | 3 | 3 |
+| Presupuestos | 1 | 9 | 10 |
+| PresupuestoDetalles | 1 | 10 | 11 |
+| Pedidos | 0 | 3 | 3 |
+| PedidoHistoriales | 0 | 12 | 12 |
+| Pagos | 0 | 3 | 3 |
+| Facturas | 0 | 1 | 1 |
+| TrabajosRealizados | 0 | 2 | 2 |
+
+Usuarios, Roles, Permisos, RolPermisos, UsuarioPermisos, Notificaciones,
+MovimientosStock y `__EFMigrationsHistory` no se modifican.
+
+### 11.6 Después del APPLY
+
+1. Revisar el log `%TEMP%\import-demo-apply_<fecha>.log`: debe contener
+   `APPLY: validaciones completas`, `COMMIT` y `POST-COMMIT: OK`.
+2. Verificar lecturas en la API y el frontend (catálogo, showroom). No se
+   necesitan credenciales de clientes para los endpoints públicos.
+3. No repetir el script si el `POST-COMMIT` reportó desajustes: los datos ya
+   fueron confirmados y requieren revisión manual.
+
+
+---
+
+# 12. Migración Fase 3 - compras y pagos a proveedores
+
+La migración `20261203224912_AddComprasYPagosProveedores` es **aditiva**:
+
+- crea `Compras`, `CompraDetalles`, `CompraHistoriales` y `PagosProveedor`;
+- agrega la columna nullable `MovimientosStock.CompraId` y su índice único
+  `(CompraId, ProductoId)`;
+- crea la secuencia `CompraNumeroSeq`;
+- inserta los permisos 42-50 y los asigna a SuperAdmin (1), Owner (2) y
+  Admin (3), sin borrar ni sobrescribir permisos o asignaciones existentes.
+
+No modifica ni elimina datos de las fases anteriores. La API aplica las
+migraciones al arrancar sólo cuando `Database__MigrateOnStartup=true`.
+
+## Validación local (sin producción)
+
+Con PostgreSQL local en `localhost:5432`:
+
+```powershell
+$env:ConnectionStrings__DefaultConnection = "Host=localhost;Port=5432;Database=sistema_gestion_dev;Username=postgres;Password=postgres"
+& "$env:LOCALAPPDATA\Microsoft\dotnet\dotnet.exe" ef database update --project src/SistemaGestion.Infrastructure --startup-project src/SistemaGestion.API
+```
+
+Comprobar:
+
+1. `SELECT * FROM "__EFMigrationsHistory"` incluye
+   `20261203224912_AddComprasYPagosProveedores`.
+2. `SELECT COUNT(*) FROM "Permisos"` aumentó en 9 y
+   `SELECT COUNT(*) FROM "RolPermisos"` en 27.
+3. Crear un borrador y confirmarlo: el stock no cambia.
+4. Recibirlo: aparece un `MovimientoStock` tipo `Ingreso` por línea con
+   `CompraId`; repetir la recepción no duplica movimientos.
+5. Registrar un pago imputado y otro a cuenta; anular el segundo con motivo y
+   verificar que la deuda se recalcula.
+
+## Producción (requiere autorización explícita)
+
+No ejecutar contra Render/Supabase, ni modificar variables, sin autorización.
+El procedimiento previsto es:
+
+1. backup/verificación de Supabase;
+2. revisión de la migración en un entorno staging con una copia;
+3. deploy de la API con `Database__MigrateOnStartup=true` o `dotnet ef
+   database update` controlado;
+4. verificar `/health`, la tabla de migraciones y los permisos;
+5. smoke test de compras, recepción idempotente, pago y cuenta corriente;
+6. sólo después, deploy del frontend.
+
+La importación demo de 63 registros no se re-ejecuta.

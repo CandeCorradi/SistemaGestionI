@@ -149,7 +149,7 @@ public sealed class AuthenticationApiTests : IClassFixture<AuthenticationApiTest
             int page,
             int pageSize,
             string? search,
-            CancellationToken cancellationToken = default)
+            bool? activo = null, CancellationToken cancellationToken = default)
             => Task.FromResult(new PagedResult<Usuario>
             {
                 Items = _usuarios,

@@ -6,6 +6,7 @@ type ButtonVariant =
   | 'primary'
   | 'secondary'
   | 'success'
+  | 'outline-success'
   | 'outline-secondary'
   | 'outline-danger'
   | 'danger'

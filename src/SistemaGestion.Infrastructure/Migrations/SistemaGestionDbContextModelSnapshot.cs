@@ -22,6 +22,8 @@ namespace SistemaGestion.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.HasSequence("CompraNumeroSeq");
+
             modelBuilder.Entity("SistemaGestion.Domain.Entities.Cliente", b =>
                 {
                     b.Property<int>("Id")
@@ -82,6 +84,156 @@ namespace SistemaGestion.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("Clientes", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaGestion.Domain.Entities.Compra", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Estado")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<DateTime>("Fecha")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("FechaCancelacion")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("FechaConfirmacion")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("FechaCreacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTime?>("FechaRecepcion")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("MotivoCancelacion")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Numero")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Observaciones")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int>("ProveedorId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Total")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Fecha");
+
+                    b.HasIndex("Numero")
+                        .IsUnique();
+
+                    b.HasIndex("ProveedorId");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.HasIndex("Estado", "Fecha");
+
+                    b.ToTable("Compras", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaGestion.Domain.Entities.CompraDetalle", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Cantidad")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CompraId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("CostoUnitario")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<int>("ProductoId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Subtotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductoId");
+
+                    b.HasIndex("CompraId", "ProductoId")
+                        .IsUnique();
+
+                    b.ToTable("CompraDetalles", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaGestion.Domain.Entities.CompraHistorial", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Comentario")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("CompraId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("EstadoAnterior")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EstadoNuevo")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("FechaUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int?>("UsuarioId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.HasIndex("CompraId", "FechaUtc");
+
+                    b.ToTable("CompraHistoriales", (string)null);
                 });
 
             modelBuilder.Entity("SistemaGestion.Domain.Entities.Factura", b =>
@@ -157,6 +309,9 @@ namespace SistemaGestion.Infrastructure.Migrations
                     b.Property<int>("Cantidad")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("CompraId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("Fecha")
                         .HasColumnType("timestamp with time zone");
 
@@ -185,9 +340,14 @@ namespace SistemaGestion.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CompraId");
+
                     b.HasIndex("Fecha");
 
                     b.HasIndex("UsuarioId");
+
+                    b.HasIndex("CompraId", "ProductoId")
+                        .IsUnique();
 
                     b.HasIndex("ProductoId", "Fecha");
 
@@ -285,6 +445,81 @@ namespace SistemaGestion.Infrastructure.Migrations
                     b.HasIndex("PedidoId", "FechaPago");
 
                     b.ToTable("Pagos", (string)null);
+                });
+
+            modelBuilder.Entity("SistemaGestion.Domain.Entities.PagoProveedor", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ClaveIdempotencia")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int?>("CompraId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Estado")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<DateTime?>("FechaAnulacion")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("FechaPago")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("Importe")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("Metodo")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("MotivoAnulacion")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Notas")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("ProveedorId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Referencia")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int?>("UsuarioAnulacionId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompraId");
+
+                    b.HasIndex("ProveedorId");
+
+                    b.HasIndex("UsuarioAnulacionId");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.HasIndex("Estado", "FechaPago");
+
+                    b.HasIndex("ProveedorId", "ClaveIdempotencia")
+                        .IsUnique();
+
+                    b.HasIndex("ProveedorId", "FechaPago");
+
+                    b.ToTable("PagosProveedor", (string)null);
                 });
 
             modelBuilder.Entity("SistemaGestion.Domain.Entities.Pedido", b =>
@@ -654,6 +889,60 @@ namespace SistemaGestion.Infrastructure.Migrations
                             Id = 41,
                             Codigo = "TRABAJOS_DELETE",
                             Nombre = "Eliminar trabajos realizados"
+                        },
+                        new
+                        {
+                            Id = 42,
+                            Codigo = "COMPRAS_VIEW",
+                            Nombre = "Ver compras"
+                        },
+                        new
+                        {
+                            Id = 43,
+                            Codigo = "COMPRAS_CREATE",
+                            Nombre = "Crear compras"
+                        },
+                        new
+                        {
+                            Id = 44,
+                            Codigo = "COMPRAS_UPDATE",
+                            Nombre = "Editar compras"
+                        },
+                        new
+                        {
+                            Id = 45,
+                            Codigo = "COMPRAS_CONFIRM",
+                            Nombre = "Confirmar compras"
+                        },
+                        new
+                        {
+                            Id = 46,
+                            Codigo = "COMPRAS_RECEIVE",
+                            Nombre = "Recibir compras"
+                        },
+                        new
+                        {
+                            Id = 47,
+                            Codigo = "COMPRAS_CANCEL",
+                            Nombre = "Cancelar compras"
+                        },
+                        new
+                        {
+                            Id = 48,
+                            Codigo = "PROVEEDORES_PAGOS_VIEW",
+                            Nombre = "Ver pagos a proveedores"
+                        },
+                        new
+                        {
+                            Id = 49,
+                            Codigo = "PROVEEDORES_PAGOS_CREATE",
+                            Nombre = "Registrar pagos a proveedores"
+                        },
+                        new
+                        {
+                            Id = 50,
+                            Codigo = "PROVEEDORES_PAGOS_CANCEL",
+                            Nombre = "Anular pagos a proveedores"
                         });
                 });
 
@@ -1221,6 +1510,51 @@ namespace SistemaGestion.Infrastructure.Migrations
                         },
                         new
                         {
+                            RolId = 1,
+                            PermisoId = 42
+                        },
+                        new
+                        {
+                            RolId = 1,
+                            PermisoId = 43
+                        },
+                        new
+                        {
+                            RolId = 1,
+                            PermisoId = 44
+                        },
+                        new
+                        {
+                            RolId = 1,
+                            PermisoId = 45
+                        },
+                        new
+                        {
+                            RolId = 1,
+                            PermisoId = 46
+                        },
+                        new
+                        {
+                            RolId = 1,
+                            PermisoId = 47
+                        },
+                        new
+                        {
+                            RolId = 1,
+                            PermisoId = 48
+                        },
+                        new
+                        {
+                            RolId = 1,
+                            PermisoId = 49
+                        },
+                        new
+                        {
+                            RolId = 1,
+                            PermisoId = 50
+                        },
+                        new
+                        {
                             RolId = 2,
                             PermisoId = 1
                         },
@@ -1426,6 +1760,51 @@ namespace SistemaGestion.Infrastructure.Migrations
                         },
                         new
                         {
+                            RolId = 2,
+                            PermisoId = 42
+                        },
+                        new
+                        {
+                            RolId = 2,
+                            PermisoId = 43
+                        },
+                        new
+                        {
+                            RolId = 2,
+                            PermisoId = 44
+                        },
+                        new
+                        {
+                            RolId = 2,
+                            PermisoId = 45
+                        },
+                        new
+                        {
+                            RolId = 2,
+                            PermisoId = 46
+                        },
+                        new
+                        {
+                            RolId = 2,
+                            PermisoId = 47
+                        },
+                        new
+                        {
+                            RolId = 2,
+                            PermisoId = 48
+                        },
+                        new
+                        {
+                            RolId = 2,
+                            PermisoId = 49
+                        },
+                        new
+                        {
+                            RolId = 2,
+                            PermisoId = 50
+                        },
+                        new
+                        {
                             RolId = 3,
                             PermisoId = 1
                         },
@@ -1628,6 +2007,51 @@ namespace SistemaGestion.Infrastructure.Migrations
                         {
                             RolId = 3,
                             PermisoId = 41
+                        },
+                        new
+                        {
+                            RolId = 3,
+                            PermisoId = 42
+                        },
+                        new
+                        {
+                            RolId = 3,
+                            PermisoId = 43
+                        },
+                        new
+                        {
+                            RolId = 3,
+                            PermisoId = 44
+                        },
+                        new
+                        {
+                            RolId = 3,
+                            PermisoId = 45
+                        },
+                        new
+                        {
+                            RolId = 3,
+                            PermisoId = 46
+                        },
+                        new
+                        {
+                            RolId = 3,
+                            PermisoId = 47
+                        },
+                        new
+                        {
+                            RolId = 3,
+                            PermisoId = 48
+                        },
+                        new
+                        {
+                            RolId = 3,
+                            PermisoId = 49
+                        },
+                        new
+                        {
+                            RolId = 3,
+                            PermisoId = 50
                         },
                         new
                         {
@@ -1826,6 +2250,62 @@ namespace SistemaGestion.Infrastructure.Migrations
                     b.ToTable("UsuarioPermisos", (string)null);
                 });
 
+            modelBuilder.Entity("SistemaGestion.Domain.Entities.Compra", b =>
+                {
+                    b.HasOne("SistemaGestion.Domain.Entities.Proveedor", "Proveedor")
+                        .WithMany()
+                        .HasForeignKey("ProveedorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SistemaGestion.Domain.Entities.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Proveedor");
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("SistemaGestion.Domain.Entities.CompraDetalle", b =>
+                {
+                    b.HasOne("SistemaGestion.Domain.Entities.Compra", "Compra")
+                        .WithMany("Detalles")
+                        .HasForeignKey("CompraId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SistemaGestion.Domain.Entities.Producto", "Producto")
+                        .WithMany()
+                        .HasForeignKey("ProductoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Compra");
+
+                    b.Navigation("Producto");
+                });
+
+            modelBuilder.Entity("SistemaGestion.Domain.Entities.CompraHistorial", b =>
+                {
+                    b.HasOne("SistemaGestion.Domain.Entities.Compra", "Compra")
+                        .WithMany("Historial")
+                        .HasForeignKey("CompraId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SistemaGestion.Domain.Entities.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Compra");
+
+                    b.Navigation("Usuario");
+                });
+
             modelBuilder.Entity("SistemaGestion.Domain.Entities.Factura", b =>
                 {
                     b.HasOne("SistemaGestion.Domain.Entities.Cliente", "Cliente")
@@ -1854,6 +2334,11 @@ namespace SistemaGestion.Infrastructure.Migrations
 
             modelBuilder.Entity("SistemaGestion.Domain.Entities.MovimientoStock", b =>
                 {
+                    b.HasOne("SistemaGestion.Domain.Entities.Compra", "Compra")
+                        .WithMany()
+                        .HasForeignKey("CompraId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SistemaGestion.Domain.Entities.Producto", "Producto")
                         .WithMany()
                         .HasForeignKey("ProductoId")
@@ -1864,6 +2349,8 @@ namespace SistemaGestion.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Compra");
 
                     b.Navigation("Producto");
 
@@ -1897,6 +2384,39 @@ namespace SistemaGestion.Infrastructure.Migrations
                     b.Navigation("Pedido");
 
                     b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("SistemaGestion.Domain.Entities.PagoProveedor", b =>
+                {
+                    b.HasOne("SistemaGestion.Domain.Entities.Compra", "Compra")
+                        .WithMany()
+                        .HasForeignKey("CompraId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SistemaGestion.Domain.Entities.Proveedor", "Proveedor")
+                        .WithMany()
+                        .HasForeignKey("ProveedorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SistemaGestion.Domain.Entities.Usuario", "UsuarioAnulacion")
+                        .WithMany()
+                        .HasForeignKey("UsuarioAnulacionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SistemaGestion.Domain.Entities.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Compra");
+
+                    b.Navigation("Proveedor");
+
+                    b.Navigation("Usuario");
+
+                    b.Navigation("UsuarioAnulacion");
                 });
 
             modelBuilder.Entity("SistemaGestion.Domain.Entities.Pedido", b =>
@@ -2041,6 +2561,13 @@ namespace SistemaGestion.Infrastructure.Migrations
             modelBuilder.Entity("SistemaGestion.Domain.Entities.Cliente", b =>
                 {
                     b.Navigation("Presupuestos");
+                });
+
+            modelBuilder.Entity("SistemaGestion.Domain.Entities.Compra", b =>
+                {
+                    b.Navigation("Detalles");
+
+                    b.Navigation("Historial");
                 });
 
             modelBuilder.Entity("SistemaGestion.Domain.Entities.Presupuesto", b =>

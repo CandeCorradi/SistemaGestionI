@@ -2,15 +2,23 @@
 
 /**
  * Galería de imágenes de un producto (api-spec §13, AGENTS.md §24):
- * vista previa, subida al storage (JPG/PNG/WEBP/GIF validados en
+ * vista previa, subida múltiple al storage (JPG/PNG/WEBP/GIF validados en
  * backend, ≤ 5 MB) con optimización automática en cliente a ≤ 900 KB
- * (AGENTS.md §63) y baja con confirmación. Los binarios viven en
+ * (AGENTS.md §63), reordenamiento, portada, reemplazo y baja con
+ * confirmación. `Orden = 0` es siempre la portada. Los binarios viven en
  * Supabase Storage; la API sólo guarda la referencia (BR-100/BR-101).
  */
 
 import { useEffect, useState, type ChangeEvent } from 'react';
 import { ApiError } from '@/services/api-client';
-import { eliminarImagen, listImagenes, subirImagen } from '@/services/productos';
+import {
+  eliminarImagen,
+  listImagenes,
+  marcarPortada,
+  reemplazarImagen,
+  reordenarImagenes,
+  subirImagen,
+} from '@/services/productos';
 import type { ProductoImagen, ProductoList } from '@/types/api';
 import { compressImageForUpload } from '@/lib/image-compress';
 import { Modal } from '@/components/ui/modal';
@@ -18,11 +26,12 @@ import { AppAlert } from '@/components/ui/app-alert';
 import { AppButton } from '@/components/ui/app-button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
+import { StorageImage } from '@/components/ui/storage-image';
 
 interface ProductImagesModalProps {
   open: boolean;
   producto: ProductoList;
-  /** Oculta la subida/baja cuando el usuario sólo tiene PRODUCTOS_VIEW. */
+  /** Oculta la edición cuando el usuario sólo tiene PRODUCTOS_VIEW. */
   canUpload: boolean;
   onClose: () => void;
   /** Notifica cambios para recargar el listado (portada del catálogo). */
@@ -31,6 +40,20 @@ interface ProductImagesModalProps {
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const MAX_BYTES = 5 * 1024 * 1024;
+
+function sortByOrder(imagenes: ProductoImagen[]): ProductoImagen[] {
+  return [...imagenes].sort((a, b) => a.orden - b.orden || a.id - b.id);
+}
+
+function validateFile(file: File): string | null {
+  if (!ALLOWED_TYPES.includes(file.type)) {
+    return 'Formato no permitido. Usá JPG, PNG, WEBP o GIF.';
+  }
+  if (file.size > MAX_BYTES) {
+    return 'La imagen no puede superar 5 MB.';
+  }
+  return null;
+}
 
 export function ProductImagesModal({
   open,
@@ -46,6 +69,9 @@ export function ProductImagesModal({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [confirmTarget, setConfirmTarget] = useState<ProductoImagen | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [mutating, setMutating] = useState(false);
+
+  const busy = uploading || deleting || mutating;
 
   useEffect(() => {
     if (!open) {
@@ -58,7 +84,7 @@ export function ProductImagesModal({
       try {
         const result = await listImagenes(producto.id, controller.signal);
         if (!cancelled) {
-          setImagenes(result);
+          setImagenes(sortByOrder(result));
           setError(null);
         }
       } catch (err) {
@@ -86,31 +112,35 @@ export function ProductImagesModal({
   }, [open, producto.id]);
 
   async function handleUpload(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
+    const files = Array.from(event.target.files ?? []);
     event.target.value = '';
-    if (!file) {
+    if (files.length === 0) {
+      return;
+    }
+
+    const invalid = files.map(validateFile).find((message) => message !== null);
+    if (invalid) {
+      setUploadError(invalid);
       return;
     }
 
     setUploadError(null);
-    if (!ALLOWED_TYPES.includes(file.type)) {
-      setUploadError('Formato no permitido. Usá JPG, PNG, WEBP o GIF.');
-      return;
-    }
-    if (file.size > MAX_BYTES) {
-      setUploadError('La imagen no puede superar 5 MB.');
-      return;
-    }
-
     setUploading(true);
+    const creadas: ProductoImagen[] = [];
     try {
-      // Se optimiza en cliente (redimensión + compresión) para que las
-      // miniaturas carguen rápido en el catálogo y en el modal.
-      const optimizada = await compressImageForUpload(file);
-      const creada = await subirImagen(producto.id, optimizada);
-      setImagenes((prev) => [...prev, creada].sort((a, b) => a.orden - b.orden));
+      // Secuencial a propósito: cada archivo se optimiza antes de subirse
+      // y el servidor asigna el orden max+1 en el mismo orden de subida.
+      for (const file of files) {
+        const optimizada = await compressImageForUpload(file);
+        creadas.push(await subirImagen(producto.id, optimizada));
+      }
+      setImagenes((prev) => sortByOrder([...prev, ...creadas]));
       onChanged?.();
     } catch (err) {
+      if (creadas.length > 0) {
+        setImagenes((prev) => sortByOrder([...prev, ...creadas]));
+        onChanged?.();
+      }
       setUploadError(
         err instanceof ApiError && err.status === 503
           ? 'El almacenamiento de imágenes no está disponible.'
@@ -143,6 +173,92 @@ export function ProductImagesModal({
     }
   }
 
+  async function persistOrder(next: ProductoImagen[]) {
+    setMutating(true);
+    setUploadError(null);
+    try {
+      const updated = await reordenarImagenes(
+        producto.id,
+        next.map((imagen) => imagen.id)
+      );
+      setImagenes(updated);
+      onChanged?.();
+    } catch (err) {
+      setUploadError(
+        err instanceof Error ? err.message : 'No se pudo reordenar la galería.'
+      );
+    } finally {
+      setMutating(false);
+    }
+  }
+
+  async function move(index: number, delta: number) {
+    const target = index + delta;
+    if (target < 0 || target >= imagenes.length) {
+      return;
+    }
+    const next = [...imagenes];
+    [next[index], next[target]] = [next[target], next[index]];
+    await persistOrder(next);
+  }
+
+  async function setCover(imagen: ProductoImagen) {
+    if (imagen.orden === 0) {
+      return;
+    }
+    setMutating(true);
+    setUploadError(null);
+    try {
+      const updated = await marcarPortada(producto.id, imagen.id);
+      setImagenes(updated);
+      onChanged?.();
+    } catch (err) {
+      setUploadError(
+        err instanceof Error ? err.message : 'No se pudo marcar la portada.'
+      );
+    } finally {
+      setMutating(false);
+    }
+  }
+
+  async function handleReplace(
+    imagen: ProductoImagen,
+    event: ChangeEvent<HTMLInputElement>
+  ) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) {
+      return;
+    }
+
+    const invalid = validateFile(file);
+    if (invalid) {
+      setUploadError(invalid);
+      return;
+    }
+
+    setMutating(true);
+    setUploadError(null);
+    try {
+      const optimizada = await compressImageForUpload(file);
+      const updated = await reemplazarImagen(producto.id, imagen.id, optimizada);
+      setImagenes((prev) =>
+        sortByOrder(prev.map((item) => (item.id === updated.id ? updated : item)))
+      );
+      onChanged?.();
+    } catch (err) {
+      setUploadError(
+        err instanceof ApiError && err.status === 503
+          ? 'El almacenamiento de imágenes no está disponible.'
+          : err instanceof Error
+            ? err.message
+            : 'No se pudo reemplazar la imagen.'
+      );
+    } finally {
+      setMutating(false);
+    }
+  }
+
   return (
     <>
       <Modal
@@ -151,7 +267,7 @@ export function ProductImagesModal({
         onClose={onClose}
         size="modal-lg"
         footer={
-          <AppButton variant="secondary" onClick={onClose}>
+          <AppButton variant="secondary" onClick={onClose} disabled={busy}>
             Cerrar
           </AppButton>
         }
@@ -165,14 +281,15 @@ export function ProductImagesModal({
         {canUpload ? (
           <div className="mb-3">
             <label className="form-label small text-muted mb-1" htmlFor="product-image-input">
-              Agregar imagen (JPG, PNG, WEBP o GIF · hasta 5 MB · se optimiza a ≤ 900 KB)
+              Agregar imágenes (JPG, PNG, WEBP o GIF · hasta 5 MB cada una · se optimizan a ≤ 900 KB)
             </label>
             <input
               id="product-image-input"
               className="form-control"
               type="file"
+              multiple
               accept={ALLOWED_TYPES.join(',')}
-              disabled={uploading || loading}
+              disabled={busy || loading}
               onChange={(event) => void handleUpload(event)}
             />
           </div>
@@ -191,28 +308,90 @@ export function ProductImagesModal({
           </div>
         ) : (
           <div className="row g-3">
-            {imagenes.map((imagen) => (
+            {imagenes.map((imagen, index) => (
               <div className="col-6 col-md-4" key={imagen.id}>
                 <div className="card h-100 border">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- URL pública del storage, sin optimización en runtime */}
-                  <img
+                  <StorageImage
                     src={imagen.url}
-                    alt={`${producto.nombre} · imagen ${imagen.orden + 1}`}
+                    alt={`${producto.nombre} · imagen ${index + 1}`}
                     className="card-img-top object-fit-cover"
                     style={{ height: '10rem' }}
-                  />
-                  <div className="card-body d-flex justify-content-between align-items-center gap-2 p-2">
-                    <span className="small text-muted">#{imagen.orden + 1}</span>
-                    {canUpload ? (
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-outline-danger"
-                        title="Eliminar imagen"
-                        disabled={uploading || deleting}
-                        onClick={() => setConfirmTarget(imagen)}
+                    fallback={
+                      <div
+                        className="d-flex align-items-center justify-content-center bg-light text-muted"
+                        style={{ height: '10rem' }}
                       >
-                        <i className="bi bi-trash" aria-hidden="true" />
-                      </button>
+                        <i className="bi bi-image fs-2" aria-hidden="true" />
+                      </div>
+                    }
+                  />
+                  <div className="card-body p-2">
+                    <div className="d-flex justify-content-between align-items-center mb-2">
+                      <span className="small text-muted">#{index + 1}</span>
+                      {imagen.orden === 0 ? (
+                        <span className="badge text-bg-success">
+                          <i className="bi bi-star-fill me-1" aria-hidden="true" />
+                          Portada
+                        </span>
+                      ) : null}
+                    </div>
+                    {canUpload ? (
+                      <div className="d-flex flex-wrap gap-1">
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-secondary"
+                          title="Mover arriba"
+                          aria-label="Mover arriba"
+                          disabled={busy || index === 0}
+                          onClick={() => void move(index, -1)}
+                        >
+                          <i className="bi bi-arrow-up" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-secondary"
+                          title="Mover abajo"
+                          aria-label="Mover abajo"
+                          disabled={busy || index === imagenes.length - 1}
+                          onClick={() => void move(index, 1)}
+                        >
+                          <i className="bi bi-arrow-down" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-success"
+                          title="Marcar como portada"
+                          aria-label="Marcar como portada"
+                          disabled={busy || imagen.orden === 0}
+                          onClick={() => void setCover(imagen)}
+                        >
+                          <i className="bi bi-star" aria-hidden="true" />
+                        </button>
+                        <label
+                          className="btn btn-sm btn-outline-secondary mb-0"
+                          title="Reemplazar imagen"
+                        >
+                          <i className="bi bi-arrow-repeat" aria-hidden="true" />
+                          <input
+                            type="file"
+                            hidden
+                            accept={ALLOWED_TYPES.join(',')}
+                            aria-label="Reemplazar imagen"
+                            disabled={busy}
+                            onChange={(event) => void handleReplace(imagen, event)}
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-danger"
+                          title="Eliminar imagen"
+                          aria-label="Eliminar imagen"
+                          disabled={busy}
+                          onClick={() => setConfirmTarget(imagen)}
+                        >
+                          <i className="bi bi-trash" aria-hidden="true" />
+                        </button>
+                      </div>
                     ) : null}
                   </div>
                 </div>
@@ -223,7 +402,7 @@ export function ProductImagesModal({
 
         {uploading ? (
           <div className="text-center mt-3">
-            <LoadingSpinner label="Subiendo imagen..." />
+            <LoadingSpinner label="Subiendo imágenes..." />
           </div>
         ) : null}
       </Modal>

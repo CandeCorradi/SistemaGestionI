@@ -62,6 +62,17 @@ Reglas:
 - `AsNoTracking()` en consultas de solo lectura; sin lazy loading.
 - Auditar operaciones críticas; registrar movimientos de stock; historial de estados de pedidos.
 - Baja lógica (soft delete) solo cuando aporta valor histórico; los datos de pedidos/pagos/facturación se preservan.
+- La reactivación es una actualización (`PATCH` con `activo: true`) que exige el permiso de edición del módulo, nunca el de eliminación. Los listados administrativos ofrecen filtro Activos/Inactivos/Todos.
+
+### Compras, pagos a proveedores y cuenta corriente (Fase 3)
+
+- `Compra` es un agregado independiente de `Pedido`: pertenece a un proveedor y a un usuario, conserva el snapshot de sus líneas (descripción y costo histórico) y su total en `decimal`.
+- El número correlativo (`C-000001`) lo genera la secuencia PostgreSQL `CompraNumeroSeq`; nunca lo calcula el frontend ni un `MAX(Id)`.
+- Confirmar no mueve stock. Recibir se ejecuta en `CompraRepository` dentro de una transacción serializable: bloquea la fila de la compra, crea un `MovimientoStock` de tipo `Ingreso` por línea (con `CompraId`), aplica el stock con CAS y registra el historial. Es idempotente y no deja estados parciales.
+- `PagoProveedor` es independiente de `Pago` (cliente). Se imputa a una compra no cancelada del mismo proveedor o queda a cuenta; la anulación es lógica y exige motivo.
+- La deuda y el saldo a favor se derivan en cada consulta (`compras Recibidas - pagos Registrados`), sin columna mutable ni tabla de movimientos de cuenta. Los sobrepagos se exponen como saldo a favor.
+- Permisos independientes: `COMPRAS_*` y `PROVEEDORES_PAGOS_*` (ids 42-50). El frontend sólo oculta acciones; el backend valida cada operación.
+- Endpoints: `api-spec §14A`. Migración aditiva: `AddComprasYPagosProveedores` (tablas `Compras`, `CompraDetalles`, `CompraHistoriales`, `PagosProveedor`, columna nullable `MovimientosStock.CompraId`, secuencia y permisos).
 
 ## 6. Autenticación y autorización
 
@@ -131,6 +142,7 @@ frontend/src/
 ## 10. Observabilidad
 
 - **Logging estructurado** con Serilog; nunca registrar contraseñas, ID tokens, claves ni secretos.
+- Las reactivaciones registran un evento estructurado (`CLIENT_REACTIVATED`, `SUPPLIER_REACTIVATED`, `PRODUCT_REACTIVATED`, `USER_REACTIVATED`).
 - **Auditoría funcional** (quién/qué/cuándo) separada del logging técnico.
 - Errores globales con Problem Details sin stack traces en producción.
 

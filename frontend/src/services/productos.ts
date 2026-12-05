@@ -71,3 +71,43 @@ export function subirImagen(id: number, file: File, signal?: AbortSignal): Promi
 export function eliminarImagen(id: number, imageId: number): Promise<void> {
   return apiRequest<void>(`/api/v1/products/${id}/images/${imageId}`, { method: 'DELETE' });
 }
+
+/** Reordena la galería completa; la primera imagen es la portada. */
+export function reordenarImagenes(
+  id: number,
+  imageIds: number[],
+  signal?: AbortSignal
+): Promise<ProductoImagen[]> {
+  return apiRequest<ProductoImagen[]>(`/api/v1/products/${id}/images/order`, {
+    method: 'PUT',
+    body: { imageIds },
+    signal,
+  });
+}
+
+/** Mueve una imagen al primer lugar de la galería. */
+export function marcarPortada(
+  id: number,
+  imageId: number,
+  signal?: AbortSignal
+): Promise<ProductoImagen[]> {
+  return apiRequest<ProductoImagen[]>(`/api/v1/products/${id}/images/${imageId}/cover`, {
+    method: 'PUT',
+    signal,
+  });
+}
+
+/** Reemplaza el archivo conservando Id y posición de la imagen. */
+export function reemplazarImagen(
+  id: number,
+  imageId: number,
+  file: File,
+  signal?: AbortSignal
+): Promise<ProductoImagen> {
+  return apiUpload<ProductoImagen>(
+    `/api/v1/products/${id}/images/${imageId}`,
+    file,
+    signal,
+    'PUT'
+  );
+}

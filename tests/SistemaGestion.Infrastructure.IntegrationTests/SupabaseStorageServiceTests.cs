@@ -150,6 +150,50 @@ public sealed class SupabaseStorageServiceTests
             error => error.Contains("sin barras", StringComparison.OrdinalIgnoreCase));
     }
 
+    [Theory]
+    [InlineData(Url + "/rest/v1")]
+    [InlineData(Url + "/rest/v1/")]
+    [InlineData(Url + "/storage/v1")]
+    [InlineData(Url + "/storage/v1/")]
+    public void IsConfigured_IsFalse_WhenUrlIncludesApiPath(string url)
+    {
+        var options = new SupabaseStorageOptions
+        {
+            Url = url,
+            Bucket = Bucket,
+            ServiceRoleKey = SecretKey,
+        };
+
+        Assert.False(options.IsConfigured);
+        Assert.Contains(
+            options.GetConfigurationErrors(),
+            error => error.Contains("/rest/v1", StringComparison.OrdinalIgnoreCase)
+                     || error.Contains("raíz", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData(Url, Url)]
+    [InlineData(Url + "/", Url)]
+    [InlineData("  " + Url + "  ", Url)]
+    [InlineData(Url + "/rest/v1", Url)]
+    [InlineData(Url + "/rest/v1/", Url)]
+    [InlineData(Url + "/storage/v1", Url)]
+    [InlineData(Url + "/storage/v1/", Url)]
+    public void NormalizeBaseUrl_RemovesTrailingSlashAndApiSuffix(
+        string url, string expected)
+    {
+        Assert.Equal(expected, SupabaseStorageOptions.NormalizeBaseUrl(url));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void NormalizeBaseUrl_ReturnsNull_WhenUrlIsMissing(string? url)
+    {
+        Assert.Null(SupabaseStorageOptions.NormalizeBaseUrl(url));
+    }
+
     // ------------------------------------------------------------------
     // Autenticación
     // ------------------------------------------------------------------
@@ -360,6 +404,20 @@ public sealed class SupabaseStorageServiceTests
     public void GetPublicUrl_UsesBucketPublicPath()
     {
         var service = CreateService(new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)));
+
+        var publicUrl = service.GetPublicUrl("productos/1/a.webp");
+
+        Assert.Equal(
+            $"{Url}/storage/v1/object/public/productos/productos/1/a.webp",
+            publicUrl);
+    }
+
+    [Fact]
+    public void GetPublicUrl_NormalizesUrlThatIncludesApiPath()
+    {
+        var service = CreateService(
+            new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)),
+            url: Url + "/rest/v1");
 
         var publicUrl = service.GetPublicUrl("productos/1/a.webp");
 

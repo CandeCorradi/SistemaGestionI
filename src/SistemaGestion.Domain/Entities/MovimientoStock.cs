@@ -29,12 +29,20 @@ public sealed class MovimientoStock : EntityBase
 
     public int? UsuarioId { get; private set; }
 
+    /// <summary>
+    /// Compra que originó el movimiento (recepción de mercadería). Null en
+    /// movimientos manuales o de otras operaciones.
+    /// </summary>
+    public int? CompraId { get; private set; }
+
     /// <summary>Instante UTC del movimiento (AGENTS.md §17).</summary>
     public DateTime Fecha { get; private set; }
 
     public Producto? Producto { get; private set; }
 
     public Usuario? Usuario { get; private set; }
+
+    public Compra? Compra { get; private set; }
 
     private MovimientoStock()
     {
@@ -66,7 +74,8 @@ public sealed class MovimientoStock : EntityBase
         int? usuarioId,
         DateTime fechaUtc,
         string? motivo = null,
-        string? referencia = null)
+        string? referencia = null,
+        int? compraId = null)
     {
         if (productoId <= 0)
         {
@@ -92,6 +101,11 @@ public sealed class MovimientoStock : EntityBase
             throw new ArgumentException("La fecha debe estar en UTC (AGENTS.md §17).", nameof(fechaUtc));
         }
 
+        if (compraId is <= 0)
+        {
+            throw new ArgumentException("La compra indicada no es válida.", nameof(compraId));
+        }
+
         var efecto = CalcularEfecto(tipo, cantidad);
         var stockPosterior = stockAnterior + efecto;
 
@@ -112,6 +126,7 @@ public sealed class MovimientoStock : EntityBase
             Motivo = Normalizar(motivo, 500),
             Referencia = Normalizar(referencia, 100),
             UsuarioId = usuarioId,
+            CompraId = compraId,
             Fecha = fechaUtc,
         };
     }

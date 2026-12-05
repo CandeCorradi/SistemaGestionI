@@ -302,7 +302,7 @@ public sealed class PermissionsApiTests : IClassFixture<PermissionsApiTests.Fact
             int page,
             int pageSize,
             string? search,
-            CancellationToken cancellationToken = default)
+            bool? activo = null, CancellationToken cancellationToken = default)
             => Task.FromResult(new PagedResult<Usuario>
             {
                 Items = _usuarios.OrderBy(u => u.Id)

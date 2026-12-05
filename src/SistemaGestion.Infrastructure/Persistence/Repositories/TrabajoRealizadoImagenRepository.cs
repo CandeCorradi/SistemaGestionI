@@ -25,6 +25,8 @@ public sealed class TrabajoRealizadoImagenRepository : ITrabajoRealizadoImagenRe
             .AsNoTracking()
             .Where(i => i.TrabajoRealizadoId == trabajoRealizadoId)
             .OrderBy(i => i.Orden)
+            // Desempate estable: datos históricos pueden repetir Orden.
+            .ThenBy(i => i.Id)
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<TrabajoRealizadoImagen>> GetByTrabajoIdsAsync(
@@ -41,6 +43,7 @@ public sealed class TrabajoRealizadoImagenRepository : ITrabajoRealizadoImagenRe
             .Where(i => trabajoIds.Contains(i.TrabajoRealizadoId))
             .OrderBy(i => i.TrabajoRealizadoId)
             .ThenBy(i => i.Orden)
+            .ThenBy(i => i.Id)
             .ToListAsync(cancellationToken);
     }
 
@@ -49,11 +52,18 @@ public sealed class TrabajoRealizadoImagenRepository : ITrabajoRealizadoImagenRe
             .AsNoTracking()
             .FirstOrDefaultAsync(i => i.Id == id, cancellationToken);
 
-    public async Task<int> CountByTrabajoAsync(
+    public async Task<int> GetNextOrderAsync(
         int trabajoRealizadoId,
         CancellationToken cancellationToken = default)
-        => await _context.TrabajoRealizadoImagenes
-            .CountAsync(i => i.TrabajoRealizadoId == trabajoRealizadoId, cancellationToken);
+    {
+        // Máximo + 1 en vez de cantidad: con huecos o duplicados históricos,
+        // contar imágenes volvería a generar un Orden repetido.
+        var max = await _context.TrabajoRealizadoImagenes
+            .Where(i => i.TrabajoRealizadoId == trabajoRealizadoId)
+            .MaxAsync(i => (int?)i.Orden, cancellationToken);
+
+        return (max ?? -1) + 1;
+    }
 
     public async Task<TrabajoRealizadoImagen> AddAsync(
         TrabajoRealizadoImagen imagen,
@@ -62,6 +72,36 @@ public sealed class TrabajoRealizadoImagenRepository : ITrabajoRealizadoImagenRe
         await _context.TrabajoRealizadoImagenes.AddAsync(imagen, cancellationToken);
         await _context.SaveChangesAsync(cancellationToken);
         return imagen;
+    }
+
+    public async Task UpdateAsync(
+        TrabajoRealizadoImagen imagen,
+        CancellationToken cancellationToken = default)
+    {
+        // La entidad viene de una consulta sin tracking: adjuntarla y
+        // marcar la fila completa como modificada.
+        _context.TrabajoRealizadoImagenes.Attach(imagen);
+        _context.Entry(imagen).State = EntityState.Modified;
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task UpdateRangeAsync(
+        IReadOnlyList<TrabajoRealizadoImagen> imagenes,
+        CancellationToken cancellationToken = default)
+    {
+        if (imagenes.Count == 0)
+        {
+            return;
+        }
+
+        // Sólo cambia Orden: no se reescriben rutas ni fechas.
+        foreach (var imagen in imagenes)
+        {
+            _context.TrabajoRealizadoImagenes.Attach(imagen);
+            _context.Entry(imagen).Property(i => i.Orden).IsModified = true;
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
     }
 
     public async Task DeleteAsync(TrabajoRealizadoImagen imagen, CancellationToken cancellationToken = default)

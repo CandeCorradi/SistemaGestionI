@@ -35,7 +35,17 @@ public sealed class MovimientoStockMapping : IEntityTypeConfiguration<Movimiento
             .HasForeignKey(m => m.UsuarioId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        // Recepción de compras: el movimiento queda vinculado a la compra.
+        // El índice único impide duplicar el ingreso de una misma línea si
+        // la recepción se reintenta (idempotencia a nivel de base).
+        builder.HasOne(m => m.Compra)
+            .WithMany()
+            .HasForeignKey(m => m.CompraId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(m => new { m.ProductoId, m.Fecha });
         builder.HasIndex(m => m.Fecha);
+        builder.HasIndex(m => m.CompraId);
+        builder.HasIndex(m => new { m.CompraId, m.ProductoId }).IsUnique();
     }
 }

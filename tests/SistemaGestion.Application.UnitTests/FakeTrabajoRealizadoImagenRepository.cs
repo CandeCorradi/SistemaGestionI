@@ -15,6 +15,9 @@ public sealed class FakeTrabajoRealizadoImagenRepository : ITrabajoRealizadoImag
     /// <summary>Simula un fallo de persistencia al agregar (limpieza de huérfanos).</summary>
     public bool ThrowOnAdd { get; set; }
 
+    /// <summary>Simula un fallo de persistencia al reemplazar (limpieza de huérfanos).</summary>
+    public bool ThrowOnUpdate { get; set; }
+
     public TrabajoRealizadoImagen Seed(int trabajoRealizadoId, string? path = null, int orden = 0)
     {
         var imagen = TrabajoRealizadoImagen.Crear(
@@ -33,6 +36,7 @@ public sealed class FakeTrabajoRealizadoImagenRepository : ITrabajoRealizadoImag
             _imagenes
                 .Where(i => i.TrabajoRealizadoId == trabajoRealizadoId)
                 .OrderBy(i => i.Orden)
+                .ThenBy(i => i.Id)
                 .ToList());
 
     public Task<IReadOnlyList<TrabajoRealizadoImagen>> GetByTrabajoIdsAsync(
@@ -48,8 +52,12 @@ public sealed class FakeTrabajoRealizadoImagenRepository : ITrabajoRealizadoImag
     public Task<TrabajoRealizadoImagen?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
         => Task.FromResult(_imagenes.FirstOrDefault(i => i.Id == id));
 
-    public Task<int> CountByTrabajoAsync(int trabajoRealizadoId, CancellationToken cancellationToken = default)
-        => Task.FromResult(_imagenes.Count(i => i.TrabajoRealizadoId == trabajoRealizadoId));
+    public Task<int> GetNextOrderAsync(int trabajoRealizadoId, CancellationToken cancellationToken = default)
+        => Task.FromResult(
+            _imagenes.Where(i => i.TrabajoRealizadoId == trabajoRealizadoId)
+                .Select(i => i.Orden)
+                .DefaultIfEmpty(-1)
+                .Max() + 1);
 
     public Task<TrabajoRealizadoImagen> AddAsync(
         TrabajoRealizadoImagen imagen,
@@ -64,6 +72,23 @@ public sealed class FakeTrabajoRealizadoImagenRepository : ITrabajoRealizadoImag
         _imagenes.Add(imagen);
         return Task.FromResult(imagen);
     }
+
+    public Task UpdateAsync(
+        TrabajoRealizadoImagen imagen,
+        CancellationToken cancellationToken = default)
+    {
+        if (ThrowOnUpdate)
+        {
+            throw new InvalidOperationException("Fallo simulado de persistencia de imagen.");
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task UpdateRangeAsync(
+        IReadOnlyList<TrabajoRealizadoImagen> imagenes,
+        CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
 
     public Task DeleteAsync(TrabajoRealizadoImagen imagen, CancellationToken cancellationToken = default)
     {

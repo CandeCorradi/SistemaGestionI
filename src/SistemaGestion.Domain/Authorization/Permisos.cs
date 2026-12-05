@@ -53,6 +53,15 @@ public static class Permisos
         new(39, "TRABAJOS_CREATE", "Crear trabajos realizados"),
         new(40, "TRABAJOS_UPDATE", "Editar trabajos realizados"),
         new(41, "TRABAJOS_DELETE", "Eliminar trabajos realizados"),
+        new(42, "COMPRAS_VIEW", "Ver compras"),
+        new(43, "COMPRAS_CREATE", "Crear compras"),
+        new(44, "COMPRAS_UPDATE", "Editar compras"),
+        new(45, "COMPRAS_CONFIRM", "Confirmar compras"),
+        new(46, "COMPRAS_RECEIVE", "Recibir compras"),
+        new(47, "COMPRAS_CANCEL", "Cancelar compras"),
+        new(48, "PROVEEDORES_PAGOS_VIEW", "Ver pagos a proveedores"),
+        new(49, "PROVEEDORES_PAGOS_CREATE", "Registrar pagos a proveedores"),
+        new(50, "PROVEEDORES_PAGOS_CANCEL", "Anular pagos a proveedores"),
     };
 
     public static IReadOnlyList<string> Todos { get; } =
@@ -99,4 +108,13 @@ public static class Permisos
     public const string TrabajosCreate = "TRABAJOS_CREATE";
     public const string TrabajosUpdate = "TRABAJOS_UPDATE";
     public const string TrabajosDelete = "TRABAJOS_DELETE";
+    public const string ComprasView = "COMPRAS_VIEW";
+    public const string ComprasCreate = "COMPRAS_CREATE";
+    public const string ComprasUpdate = "COMPRAS_UPDATE";
+    public const string ComprasConfirm = "COMPRAS_CONFIRM";
+    public const string ComprasReceive = "COMPRAS_RECEIVE";
+    public const string ComprasCancel = "COMPRAS_CANCEL";
+    public const string ProveedoresPagosView = "PROVEEDORES_PAGOS_VIEW";
+    public const string ProveedoresPagosCreate = "PROVEEDORES_PAGOS_CREATE";
+    public const string ProveedoresPagosCancel = "PROVEEDORES_PAGOS_CANCEL";
 }

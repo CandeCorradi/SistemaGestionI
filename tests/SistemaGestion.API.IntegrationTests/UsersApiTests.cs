@@ -157,6 +157,43 @@ public sealed class UsersApiTests : IClassFixture<UsersApiTests.Factory>
         Assert.Equal("Luis", patched.RootElement.GetProperty("nombre").GetString());
     }
 
+    [Fact]
+    public async Task List_WithActiveFilter_ReturnsOnlyMatchingUsers()
+    {
+        var email = $"filtro-{Guid.NewGuid():N}@mail.com";
+        var createRequest = AuthenticatedRequest(HttpMethod.Post, "/api/v1/users");
+        createRequest.Content = JsonContent.Create(new CreateUsuarioDto(email, "Filtro", "Estado", RolId: 4));
+        var createResponse = await _client.SendAsync(createRequest);
+        Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
+
+        using var created = JsonDocument.Parse(await createResponse.Content.ReadAsStringAsync());
+        var id = created.RootElement.GetProperty("id").GetInt32();
+
+        var deactivateRequest = AuthenticatedRequest(HttpMethod.Patch, $"/api/v1/users/{id}");
+        deactivateRequest.Content = JsonContent.Create(new UpdateUsuarioDto(Activo: false));
+        var deactivateResponse = await _client.SendAsync(deactivateRequest);
+        Assert.Equal(HttpStatusCode.OK, deactivateResponse.StatusCode);
+
+        var inactiveRequest = AuthenticatedRequest(
+            HttpMethod.Get,
+            $"/api/v1/users?page=1&pageSize=20&search={Uri.EscapeDataString(email)}&active=false");
+        var inactiveResponse = await _client.SendAsync(inactiveRequest);
+        Assert.Equal(HttpStatusCode.OK, inactiveResponse.StatusCode);
+
+        using var inactiveBody = JsonDocument.Parse(await inactiveResponse.Content.ReadAsStringAsync());
+        var inactiveItems = inactiveBody.RootElement.GetProperty("items").EnumerateArray().ToList();
+        Assert.Single(inactiveItems);
+        Assert.Equal(id, inactiveItems[0].GetProperty("id").GetInt32());
+        Assert.False(inactiveItems[0].GetProperty("activo").GetBoolean());
+
+        var activeRequest = AuthenticatedRequest(
+            HttpMethod.Get,
+            $"/api/v1/users?page=1&pageSize=20&search={Uri.EscapeDataString(email)}&active=true");
+        var activeResponse = await _client.SendAsync(activeRequest);
+        using var activeBody = JsonDocument.Parse(await activeResponse.Content.ReadAsStringAsync());
+        Assert.Empty(activeBody.RootElement.GetProperty("items").EnumerateArray());
+    }
+
     private sealed class TokenStubFirebaseAuthService : IFirebaseAuthService
     {
         public Task<FirebaseAuthResult?> VerifyTokenAsync(
@@ -179,9 +216,15 @@ public sealed class UsersApiTests : IClassFixture<UsersApiTests.Factory>
             int page,
             int pageSize,
             string? search,
+            bool? activo = null,
             CancellationToken cancellationToken = default)
         {
             IEnumerable<Usuario> query = _usuarios;
+
+            if (activo.HasValue)
+            {
+                query = query.Where(u => u.Activo == activo.Value);
+            }
 
             if (!string.IsNullOrWhiteSpace(search))
             {

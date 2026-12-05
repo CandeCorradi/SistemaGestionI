@@ -12,7 +12,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ApiError } from '@/services/api-client';
 import { getShowroom } from '@/services/showroom';
-import { useCart } from '@/features/carrito/cart-provider';
+import { useCartEntry } from '@/features/carrito/use-cart-entry';
 import type { ShowroomTrabajo } from '@/types/api';
 import { PanelCard } from '@/components/ui/cards';
 import { AppAlert } from '@/components/ui/app-alert';
@@ -26,7 +26,7 @@ export default function ShowroomDetailPage() {
   const [trabajo, setTrabajo] = useState<ShowroomTrabajo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [mainIndex, setMainIndex] = useState(0);
-  const { addItem, openCart } = useCart();
+  const { add } = useCartEntry();
 
   const validId = Number.isInteger(id) && id > 0;
 
@@ -105,16 +105,16 @@ export default function ShowroomDetailPage() {
     if (!trabajo) {
       return;
     }
-    addItem({
-      id: trabajo.id,
-      nombre: trabajo.nombre,
-      categoria: trabajo.categoria,
-      tipoMueble: trabajo.tipoMueble,
-      imagenUrl: trabajo.imagenes[0]?.url ?? null,
-    });
-    if (openAfter) {
-      openCart();
-    }
+    add(
+      {
+        id: trabajo.id,
+        nombre: trabajo.nombre,
+        categoria: trabajo.categoria,
+        tipoMueble: trabajo.tipoMueble,
+        imagenUrl: trabajo.imagenes[0]?.url ?? null,
+      },
+      { openAfter }
+    );
   }
 
   return (

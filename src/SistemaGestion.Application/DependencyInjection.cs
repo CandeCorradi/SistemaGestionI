@@ -1,10 +1,12 @@
 using Microsoft.Extensions.DependencyInjection;
 using SistemaGestion.Application.Abstractions;
 using SistemaGestion.Application.Clientes;
+using SistemaGestion.Application.Compras;
 using SistemaGestion.Application.Facturacion;
 using SistemaGestion.Application.Facturacion.Abstractions;
 using SistemaGestion.Application.Inventario;
 using SistemaGestion.Application.Notificaciones;
+using SistemaGestion.Application.PagosProveedores;
 using SistemaGestion.Application.Pedidos;
 using SistemaGestion.Application.Permisos;
 using SistemaGestion.Application.Presupuestos;
@@ -33,6 +35,8 @@ public static class DependencyInjection
         services.AddScoped<PresupuestosService>();
         services.AddScoped<PedidosService>();
         services.AddScoped<Pagos.PagosService>();
+        services.AddScoped<ComprasService>();
+        services.AddScoped<PagosProveedoresService>();
         services.AddScoped<FacturasService>();
         services.AddScoped<IBillingService, SimulatedBillingService>();
         services.AddScoped<NotificacionesService>();

@@ -19,9 +19,24 @@ public interface IProductoImagenRepository
 
     Task<ProductoImagen?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
 
-    Task<int> CountByProductoAsync(int productoId, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Siguiente posición libre de la galería (máximo actual + 1), para no
+    /// repetir un <c>Orden</c> existente.
+    /// </summary>
+    Task<int> GetNextOrderAsync(int productoId, CancellationToken cancellationToken = default);
 
     Task<ProductoImagen> AddAsync(ProductoImagen imagen, CancellationToken cancellationToken = default);
+
+    /// <summary>Persiste un cambio de referencia (reemplazo de imagen).</summary>
+    Task UpdateAsync(ProductoImagen imagen, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Persiste el nuevo orden de la galería en una sola operación, para
+    /// que la normalización 0..n-1 no quede a medias.
+    /// </summary>
+    Task UpdateRangeAsync(
+        IReadOnlyList<ProductoImagen> imagenes,
+        CancellationToken cancellationToken = default);
 
     Task DeleteAsync(ProductoImagen imagen, CancellationToken cancellationToken = default);
 }

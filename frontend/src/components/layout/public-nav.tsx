@@ -1,63 +1,83 @@
-'use client';
+"use client";
 
 /**
  * Barra de navegación de las áreas públicas con acceso al carrito de la
- * vidriera (AGENTS.md §23). Es cliente porque el contador del carrito vive
- * en localStorage.
+ * vidriera (AGENTS.md §23) y al selector de tema. Es cliente porque el
+ * contador del carrito vive en localStorage.
  */
 
-import Link from 'next/link';
-import { useAuth } from '@/features/auth/auth-provider';
-import { getPublicEntry } from '@/features/auth/public-entry';
-import { useCart } from '@/features/carrito/cart-provider';
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useAuth } from "@/features/auth/auth-provider";
+import { getPublicEntry } from "@/features/auth/public-entry";
+import { useCart } from "@/features/carrito/cart-provider";
+import { Brand } from "@/components/brand/brand";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
+
+const NAV_LINKS = [
+  { href: "/catalogo", label: "Catálogo" },
+  { href: "/showroom", label: "Trabajos" },
+];
 
 export function PublicNav() {
+  const pathname = usePathname();
   const { count, openCart } = useCart();
   const { account, initializing } = useAuth();
   const entry = getPublicEntry(account);
 
   return (
-    <nav className="navbar navbar-expand-lg navbar-light bg-white border-bottom">
+    <header className="site-header">
       <div className="container">
-        <Link href="/catalogo" className="navbar-brand fw-semibold">
-          <i className="bi bi-hammer me-2" aria-hidden="true" />
-          Nuestra carpintería
-        </Link>
-        <div className="d-flex align-items-center gap-2">
-          <Link href="/showroom" className="btn btn-outline-secondary btn-sm">
-            <i className="bi bi-hammer me-1" aria-hidden="true" />
-            Trabajos
-          </Link>
-          <Link href="/catalogo" className="btn btn-outline-secondary btn-sm">
-            <i className="bi bi-grid me-1" aria-hidden="true" />
-            Catálogo
-          </Link>
-          <button
-            type="button"
-            className="btn btn-outline-primary btn-sm position-relative"
-            onClick={openCart}
-            aria-label={`Abrir carrito${count > 0 ? ` (${count})` : ''}`}
-          >
-            <i className="bi bi-cart3" aria-hidden="true" />
-            {count > 0 ? (
-              <span className="position-absolute top-0 start-100 translate-middle badge rounded-pill text-bg-danger">
-                {count}
+        <div className="site-header-row">
+          <Brand href="/catalogo" />
+
+          <nav className="site-nav" aria-label="Navegación pública">
+            {NAV_LINKS.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={pathname.startsWith(link.href) ? "active" : undefined}
+                aria-current={pathname.startsWith(link.href) ? "page" : undefined}
+              >
+                {link.label}
+              </Link>
+            ))}
+          </nav>
+
+          <div className="site-actions">
+            <ThemeToggle />
+
+            <button
+              type="button"
+              className="btn btn-outline-secondary btn-sm cart-button"
+              onClick={openCart}
+              aria-label={`Abrir carrito${count > 0 ? ` (${count})` : ""}`}
+            >
+              <i className="bi bi-cart3" aria-hidden="true" />
+              {count > 0 ? <span className="cart-count">{count}</span> : null}
+            </button>
+
+            {initializing ? (
+              <span
+                className="btn btn-primary btn-sm disabled"
+                aria-hidden="true"
+              >
+                <i className="bi bi-person me-1" aria-hidden="true" />
+                ...
               </span>
-            ) : null}
-          </button>
-          {initializing ? (
-            <span className="btn btn-outline-primary btn-sm disabled" aria-hidden="true">
-              <i className="bi bi-person me-1" aria-hidden="true" />
-              ...
-            </span>
-          ) : (
-            <Link href={entry.href} className="btn btn-outline-primary btn-sm">
-              <i className={`bi ${entry.icon} me-1`} aria-hidden="true" />
-              {entry.label}
-            </Link>
-          )}
+            ) : (
+              <Link
+                href={entry.href}
+                className="btn btn-primary btn-sm"
+                aria-label={entry.label}
+              >
+                <i className={`bi ${entry.icon} me-1`} aria-hidden="true" />
+                <span>{entry.label}</span>
+              </Link>
+            )}
+          </div>
         </div>
       </div>
-    </nav>
+    </header>
   );
 }

@@ -83,6 +83,7 @@ export default function PortalHomePage() {
   return (
     <>
       <div className="mb-4">
+        <span className="section-label d-block mb-1">Mi cuenta</span>
         <h1 className="h4 mb-1">Hola, {account?.nombre ?? '...'}</h1>
         <p className="text-muted mb-0 small">
           Este es el resumen de tu cuenta: saldo, pedidos y presupuestos pendientes (los totales
@@ -144,19 +145,16 @@ export default function PortalHomePage() {
               <div className="row g-3">
                 {QUICK_LINKS.map((link) => (
                   <div className="col-12 col-md-4" key={link.href}>
-                    <Link
-                      href={link.href}
-                      className="card h-100 text-decoration-none shadow-sm border"
-                    >
+                    <Link href={link.href} className="quick-link-card">
                       <div className="card-body d-flex align-items-start gap-3">
                         <span
-                          className={`badge ${link.tone} p-2 rounded-circle`}
+                          className={`quick-link-icon ${link.tone}`}
                           aria-hidden="true"
                         >
                           <i className={link.icon} />
                         </span>
                         <span>
-                          <span className="fw-semibold d-block text-body">{link.label}</span>
+                          <span className="fw-semibold d-block">{link.label}</span>
                           <span className="small text-muted">{link.description}</span>
                         </span>
                       </div>

@@ -13,6 +13,7 @@ import Link from 'next/link';
 import { useAuth } from '@/features/auth/auth-provider';
 import { Sidebar } from '@/components/layout/sidebar';
 import { NotificationsBell } from '@/features/notificaciones/notifications-bell';
+import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { AppAlert } from '@/components/ui/app-alert';
 import { AppButton } from '@/components/ui/app-button';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
@@ -131,18 +132,19 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       <Sidebar can={can} open={menuOpen} onClose={() => setMenuOpen(false)} />
 
       <div className="admin-content flex-grow-1 d-flex flex-column">
-        <header className="bg-white border-bottom px-3 py-2 d-flex align-items-center gap-2">
+        <header className="admin-header">
           <button
             type="button"
-            className="btn btn-outline-secondary btn-sm d-md-none"
+            className="btn btn-outline-secondary btn-sm d-lg-none"
             aria-label="Abrir menú"
             onClick={() => setMenuOpen((open) => !open)}
           >
             <i className="bi bi-list" aria-hidden="true" />
           </button>
-          <div className="ms-auto d-flex align-items-center gap-3">
+          <div className="ms-auto d-flex align-items-center gap-2 gap-sm-3">
+            <ThemeToggle />
             <NotificationsBell />
-            <span className="small text-muted d-none d-sm-inline">
+            <span className="admin-user d-none d-lg-inline">
               <i className="bi bi-person-circle me-1" aria-hidden="true" />
               {profile?.email}
             </span>
@@ -157,7 +159,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="p-3 p-lg-4 flex-grow-1">{children}</main>
+        <main className="admin-main">{children}</main>
       </div>
     </div>
   );

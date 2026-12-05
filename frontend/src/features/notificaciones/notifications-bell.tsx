@@ -128,7 +128,7 @@ export function NotificationsBell() {
         <i className="bi bi-bell" aria-hidden="true" />
         {count > 0 ? (
           <span
-            className="position-absolute top-0 start-100 translate-middle badge rounded-pill text-bg-danger"
+            className="position-absolute top-0 start-100 translate-middle badge rounded-pill notification-count"
             style={{ fontSize: '0.65rem' }}
           >
             {count > 99 ? '99+' : count}

@@ -119,13 +119,12 @@ export default function DashboardPage() {
 
   return (
     <>
-      <div className="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-        <div>
-          <h1 className="h4 mb-1">Dashboard</h1>
-          <p className="text-muted mb-0 small">
-            Bienvenido{profile?.email ? `: ${profile.email}` : ''}
-          </p>
-        </div>
+      <div className="mb-4">
+        <span className="section-label d-block mb-1">Panel de gestión</span>
+        <h1 className="h4 mb-1">Dashboard</h1>
+        <p className="text-muted mb-0 small">
+          Bienvenido{profile?.email ? `: ${profile.email}` : ''}
+        </p>
       </div>
 
       {firstLoad ? (
@@ -218,7 +217,7 @@ export default function DashboardPage() {
         </div>
       ) : null}
 
-      <h2 className="h6 text-uppercase text-muted fw-semibold mb-3">Sistema</h2>
+      <h2 className="section-label">Sistema</h2>
       <div className="row g-3 mb-4">
         <div className="col-12 col-md-6 col-xl-4">
           <StatCard
@@ -249,22 +248,20 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <h2 className="h6 text-uppercase text-muted fw-semibold mb-3">Accesos rápidos</h2>
+      <h2 className="section-label">Accesos rápidos</h2>
       <div className="row g-3">
         {links.map((link) => (
           <div className="col-12 col-md-4" key={link.href}>
-            <Link href={link.href} className="text-decoration-none">
-              <div className="card h-100 shadow-sm border-0">
-                <div className="card-body d-flex align-items-center">
-                  <div className={`rounded p-3 me-3 ${link.tone}`}>
-                    <i className={`bi ${link.icon} fs-4 text-white`} aria-hidden="true" />
-                  </div>
-                  <div>
-                    <div className="fw-semibold text-dark">{link.label}</div>
-                    <div className="small text-muted">{link.description}</div>
-                  </div>
-                  <i className="bi bi-chevron-right ms-auto text-muted" aria-hidden="true" />
+            <Link href={link.href} className="quick-link-card">
+              <div className="card-body d-flex align-items-center">
+                <div className={`quick-link-icon me-3 ${link.tone}`}>
+                  <i className={`bi ${link.icon}`} aria-hidden="true" />
                 </div>
+                <div>
+                  <div className="fw-semibold">{link.label}</div>
+                  <div className="small text-muted">{link.description}</div>
+                </div>
+                <i className="bi bi-chevron-right ms-auto text-muted" aria-hidden="true" />
               </div>
             </Link>
           </div>

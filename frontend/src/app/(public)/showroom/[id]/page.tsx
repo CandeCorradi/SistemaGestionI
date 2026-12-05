@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 /**
  * Detalle de la vidriera pública (AGENTS.md §23): ficha de la obra con
@@ -7,17 +7,16 @@
  * muestra sólo si la obra lo publica (BR-191).
  */
 
-import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import { ApiError } from '@/services/api-client';
-import { getShowroom } from '@/services/showroom';
-import { useCartEntry } from '@/features/carrito/use-cart-entry';
-import type { ShowroomTrabajo } from '@/types/api';
-import { PanelCard } from '@/components/ui/cards';
-import { AppAlert } from '@/components/ui/app-alert';
-import { LoadingSpinner } from '@/components/ui/loading-spinner';
-import { StorageImage } from '@/components/ui/storage-image';
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { ApiError } from "@/services/api-client";
+import { getShowroom } from "@/services/showroom";
+import { useCartEntry } from "@/features/carrito/use-cart-entry";
+import type { ShowroomTrabajo } from "@/types/api";
+import { AppAlert } from "@/components/ui/app-alert";
+import { LoadingSpinner } from "@/components/ui/loading-spinner";
+import { StorageImage } from "@/components/ui/storage-image";
 
 export default function ShowroomDetailPage() {
   const params = useParams<{ id: string }>();
@@ -55,13 +54,13 @@ export default function ShowroomDetailPage() {
           setError(null);
         }
       } catch (err) {
-        if (!cancelled && (err as { name?: string }).name !== 'AbortError') {
+        if (!cancelled && (err as { name?: string }).name !== "AbortError") {
           setError(
             err instanceof ApiError && err.isNotFound
-              ? 'Esta obra no existe o no está publicada.'
+              ? "Esta obra no existe o no está publicada."
               : err instanceof Error
                 ? err.message
-                : 'No se pudo cargar la obra.'
+                : "No se pudo cargar la obra."
           );
         }
       }
@@ -77,7 +76,7 @@ export default function ShowroomDetailPage() {
   if (!validId) {
     return (
       <AppAlert variant="danger" title="Obra inexistente">
-        El identificador de la obra no es válido.{' '}
+        El identificador de la obra no es válido.{" "}
         <Link href="/showroom">Volver a la vidriera</Link>.
       </AppAlert>
     );
@@ -99,7 +98,8 @@ export default function ShowroomDetailPage() {
   }
 
   const imagenes = trabajo.imagenes;
-  const imagenPrincipal = imagenes.length > 0 ? imagenes[Math.min(mainIndex, imagenes.length - 1)] : null;
+  const imagenPrincipal =
+    imagenes.length > 0 ? imagenes[Math.min(mainIndex, imagenes.length - 1)] : null;
 
   function handleAdd(openAfter: boolean) {
     if (!trabajo) {
@@ -119,7 +119,7 @@ export default function ShowroomDetailPage() {
 
   return (
     <>
-      <nav aria-label="breadcrumb" className="mb-3">
+      <nav aria-label="breadcrumb" className="pt-4 mb-3">
         <ol className="breadcrumb small mb-0">
           <li className="breadcrumb-item">
             <Link href="/showroom">Trabajos realizados</Link>
@@ -130,129 +130,120 @@ export default function ShowroomDetailPage() {
         </ol>
       </nav>
 
-      <div className="row g-4">
+      <div className="row g-4 g-lg-5 pb-2">
         <div className="col-lg-7">
-          <PanelCard title="Galería">
-            <StorageImage
-              src={imagenPrincipal?.url}
-              alt={
-                imagenPrincipal
-                  ? `${trabajo.nombre} · imagen ${imagenPrincipal.orden + 1}`
-                  : trabajo.nombre
-              }
-              className="img-fluid rounded border w-100 object-fit-cover"
-              style={{ maxHeight: '26rem' }}
-              loading="eager"
-              fallback={
-                <div
-                  className="rounded border bg-secondary-subtle d-flex align-items-center justify-content-center w-100"
-                  style={{ height: '18rem' }}
-                >
-                  <div className="text-center text-secondary">
-                    <i className="bi bi-image fs-1" aria-hidden="true" />
-                    <div className="small">Sin imágenes</div>
+          <div className="detail-gallery">
+            <div className="detail-main-image">
+              <StorageImage
+                src={imagenPrincipal?.url}
+                alt={
+                  imagenPrincipal
+                    ? `${trabajo.nombre} · imagen ${imagenPrincipal.orden + 1}`
+                    : trabajo.nombre
+                }
+                className="h-100 w-100 object-fit-cover"
+                style={{ height: "100%" }}
+                loading="eager"
+                fallback={
+                  <div className="image-placeholder">
+                    <i className="bi bi-image" aria-hidden="true" />
+                    <span>Sin imágenes</span>
                   </div>
-                </div>
-              }
-            />
+                }
+              />
+            </div>
+          </div>
 
-            {imagenes.length > 1 ? (
-              <div className="d-flex flex-wrap gap-2 mt-3">
-                {imagenes.map((imagen, index) => (
-                  <button
-                    key={imagen.id}
-                    type="button"
-                    className={`btn p-0 border${index === mainIndex ? ' border-primary border-2' : ''}`}
-                    title={`Imagen ${index + 1}`}
-                    onClick={() => setMainIndex(index)}
-                  >
-                    <StorageImage
-                      src={imagen.url}
-                      alt={`Miniatura ${index + 1}`}
-                      className="rounded object-fit-cover"
-                      style={{ width: '4.5rem', height: '4.5rem' }}
-                      fallback={
-                        <span
-                          className="rounded bg-secondary-subtle d-inline-flex align-items-center justify-content-center"
-                          style={{ width: '4.5rem', height: '4.5rem' }}
-                        >
-                          <i className="bi bi-image text-secondary" aria-hidden="true" />
-                        </span>
-                      }
-                    />
-                  </button>
-                ))}
-              </div>
-            ) : null}
-          </PanelCard>
+          {imagenes.length > 1 ? (
+            <div className="detail-thumbs">
+              {imagenes.map((imagen, index) => (
+                <button
+                  key={imagen.id}
+                  type="button"
+                  className={`detail-thumb${index === mainIndex ? " active" : ""}`}
+                  title={`Imagen ${index + 1}`}
+                  aria-label={`Ver imagen ${index + 1}`}
+                  onClick={() => setMainIndex(index)}
+                >
+                  <StorageImage
+                    src={imagen.url}
+                    alt={`Miniatura ${index + 1}`}
+                    className="h-100 w-100 object-fit-cover"
+                    style={{ height: "100%" }}
+                    fallback={
+                      <div className="image-placeholder">
+                        <i className="bi bi-image" aria-hidden="true" />
+                      </div>
+                    }
+                  />
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
 
         <div className="col-lg-5">
-          <PanelCard title="Detalle">
-            <div className="d-flex flex-wrap justify-content-between align-items-start gap-2">
-              <h1 className="h4 mb-1">{trabajo.nombre}</h1>
+          <div className="detail-summary">
+            <span className="detail-kicker">Trabajo realizado</span>
+            <h1 className="detail-title">{trabajo.nombre}</h1>
+
+            <div className="detail-tags">
+              {trabajo.tipoMueble ? (
+                <span className="detail-tag">{trabajo.tipoMueble}</span>
+              ) : null}
+              {trabajo.categoria && trabajo.categoria !== trabajo.tipoMueble ? (
+                <span className="detail-tag">{trabajo.categoria}</span>
+              ) : null}
               {trabajo.destacado ? (
-                <span className="badge text-bg-warning">
-                  <i className="bi bi-star-fill me-1" aria-hidden="true" />
+                <span className="featured-flag">
+                  <i className="bi bi-star-fill" aria-hidden="true" />
                   Destacado
                 </span>
               ) : null}
             </div>
 
-            <div className="mb-2">
-              {trabajo.tipoMueble ? (
-                <span className="badge text-bg-light border me-1">{trabajo.tipoMueble}</span>
-              ) : null}
-              {trabajo.categoria ? (
-                <span className="badge text-bg-light border me-1">{trabajo.categoria}</span>
-              ) : null}
-              {trabajo.clienteNombre ? (
-                <span className="badge text-bg-light border me-1">
-                  Cliente: {trabajo.clienteNombre}
-                </span>
-              ) : null}
-            </div>
+            {trabajo.descripcion ? (
+              <p className="detail-description">{trabajo.descripcion}</p>
+            ) : null}
 
-            {trabajo.descripcion ? <p className="text-muted">{trabajo.descripcion}</p> : null}
-
-            <dl className="row mb-0 small">
+            <dl className="spec-list">
               {trabajo.fecha ? (
-                <>
-                  <dt className="col-5 text-muted">Fecha</dt>
-                  <dd className="col-7">{trabajo.fecha}</dd>
-                </>
+                <div className="spec-row">
+                  <dt>Fecha</dt>
+                  <dd>{trabajo.fecha}</dd>
+                </div>
               ) : null}
               {trabajo.medidas ? (
-                <>
-                  <dt className="col-5 text-muted">Medidas</dt>
-                  <dd className="col-7">{trabajo.medidas}</dd>
-                </>
+                <div className="spec-row">
+                  <dt>Medidas</dt>
+                  <dd>{trabajo.medidas}</dd>
+                </div>
               ) : null}
               {trabajo.melamina ? (
-                <>
-                  <dt className="col-5 text-muted">Melamina</dt>
-                  <dd className="col-7">{trabajo.melamina}</dd>
-                </>
+                <div className="spec-row">
+                  <dt>Melamina</dt>
+                  <dd>{trabajo.melamina}</dd>
+                </div>
               ) : null}
               {trabajo.accesorios ? (
-                <>
-                  <dt className="col-5 text-muted">Accesorios</dt>
-                  <dd className="col-7">{trabajo.accesorios}</dd>
-                </>
+                <div className="spec-row">
+                  <dt>Accesorios</dt>
+                  <dd>{trabajo.accesorios}</dd>
+                </div>
               ) : null}
             </dl>
 
             {trabajo.tags.length > 0 ? (
-              <div className="mt-3">
+              <div className="detail-tags mt-3">
                 {trabajo.tags.map((tag) => (
-                  <span key={tag} className="badge text-bg-secondary me-1">
+                  <span key={tag} className="detail-tag">
                     {tag}
                   </span>
                 ))}
               </div>
             ) : null}
 
-            <div className="d-flex flex-wrap gap-2 mt-3">
+            <div className="detail-actions">
               <button
                 type="button"
                 className="btn btn-primary"
@@ -271,12 +262,11 @@ export default function ShowroomDetailPage() {
               </button>
             </div>
 
-            <div className="border-top mt-3 pt-3 small text-muted">
-              ¿Te gusta este trabajo?{' '}
-              <Link href="/catalogo">Mirá el catálogo</Link> o solicitá un presupuesto desde tu
-              cuenta.
+            <div className="detail-note">
+              ¿Te gusta este trabajo? Mirá el catálogo o solicitá un presupuesto
+              desde tu cuenta.
             </div>
-          </PanelCard>
+          </div>
         </div>
       </div>
     </>

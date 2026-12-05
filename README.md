@@ -1,8 +1,8 @@
-# Sistema de Gestión
+# Mueblería Corradi — Sistema de Gestión
 
-Sistema de gestión integral para **una única carpintería**: clientes, proveedores, productos, muebles, inventario, presupuestos, pedidos, pagos, facturación simulada, notificaciones, reportes, catálogo/showroom y portal cliente.
+Sistema de gestión integral para **Mueblería Corradi**: clientes, proveedores, productos, muebles, inventario, presupuestos, pedidos, pagos, facturación simulada, notificaciones, reportes, catálogo/showroom y portal cliente.
 
-El proyecto sigue las reglas operativas de `AGENTS.md` y la documentación de `docs/`.
+El proyecto sigue las reglas operativas de `AGENTS.md` y la documentación de `docs/`. La identidad visual y el modo nocturno están documentados en `docs/design-system.md`.
 
 ## Stack
 

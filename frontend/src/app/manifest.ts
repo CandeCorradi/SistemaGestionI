@@ -2,14 +2,14 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Sistema de Gestión — Carpintería',
-    short_name: 'Sistema Gestión',
+    name: 'Mueblería Corradi',
+    short_name: 'Corradi',
     description:
-      'Gestión integral de carpintería: clientes, productos, presupuestos, pedidos y showroom.',
+      'Carpintería contemporánea: catálogo, showroom, presupuestos, pedidos y gestión integral.',
     start_url: '/',
     display: 'standalone',
-    background_color: '#ffffff',
-    theme_color: '#1f2937',
+    background_color: '#f3ede2',
+    theme_color: '#35281f',
     lang: 'es',
     dir: 'ltr',
     icons: [

@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 /**
  * Catálogo público (functional-spec §9, roadmap §13.4): listado paginado
@@ -7,19 +7,18 @@
  * stock numérico (BR-004).
  */
 
-import Link from 'next/link';
-import { useCallback, useState } from 'react';
-import { listCatalogo } from '@/services/catalogo';
-import { usePagedList, type PagedQuery } from '@/hooks/usePagedList';
-import { formatMoney } from '@/lib/format';
-import { TIPO_PRODUCTO_LABELS, type CatalogoItem, type TipoProducto } from '@/types/api';
-import { PanelCard } from '@/components/ui/cards';
-import { AppAlert } from '@/components/ui/app-alert';
-import { EmptyState } from '@/components/ui/empty-state';
-import { LoadingSpinner } from '@/components/ui/loading-spinner';
-import { Pagination } from '@/components/ui/pagination';
-import { StorageImage } from '@/components/ui/storage-image';
-import { PublicPageHeader } from '@/components/layout/public-page-header';
+import Link from "next/link";
+import { useCallback, useState } from "react";
+import { listCatalogo } from "@/services/catalogo";
+import { usePagedList, type PagedQuery } from "@/hooks/usePagedList";
+import { formatMoney } from "@/lib/format";
+import { TIPO_PRODUCTO_LABELS, type CatalogoItem, type TipoProducto } from "@/types/api";
+import { AppAlert } from "@/components/ui/app-alert";
+import { EmptyState } from "@/components/ui/empty-state";
+import { LoadingSpinner } from "@/components/ui/loading-spinner";
+import { Pagination } from "@/components/ui/pagination";
+import { StorageImage } from "@/components/ui/storage-image";
+import { PublicPageHeader } from "@/components/layout/public-page-header";
 
 export default function CatalogoPage() {
   const [tipo, setTipo] = useState<TipoProducto | undefined>(undefined);
@@ -40,22 +39,25 @@ export default function CatalogoPage() {
 
   const list = usePagedList<CatalogoItem>({
     fetcher,
-    fetcherKey: String(tipo ?? ''),
+    fetcherKey: String(tipo ?? ""),
   });
 
   return (
     <>
       <PublicPageHeader
         title="Catálogo"
-        subtitle={`${list.totalItems} producto${list.totalItems === 1 ? '' : 's'} para descubrir`}
+        subtitle="Piezas de autor, muebles a medida y materiales elegidos para durar. Descubrí el catálogo de la carpintería."
       />
 
-      <PanelCard
-        title="Productos"
-        actions={
-          <div className="d-flex flex-wrap gap-2 align-items-center">
-            <div className="input-group input-group-sm" style={{ width: '16rem' }}>
-              <span className="input-group-text bg-white">
+      <section aria-label="Productos del catálogo">
+        <div className="catalog-toolbar">
+          <span className="catalog-count">
+            {list.totalItems} resultado{list.totalItems === 1 ? "" : "s"}
+          </span>
+
+          <div className="catalog-filters">
+            <div className="input-group input-group-sm filter-search">
+              <span className="input-group-text">
                 <i className="bi bi-search" aria-hidden="true" />
               </span>
               <input
@@ -68,97 +70,105 @@ export default function CatalogoPage() {
               />
             </div>
             <select
-              className="form-select form-select-sm"
-              style={{ width: '9.5rem' }}
-              value={tipo === undefined ? '' : String(tipo)}
+              className="form-select form-select-sm filter-select"
+              value={tipo === undefined ? "" : String(tipo)}
               onChange={(event) =>
-                setTipo(event.target.value === '' ? undefined : (Number(event.target.value) as TipoProducto))
+                setTipo(
+                  event.target.value === ""
+                    ? undefined
+                    : (Number(event.target.value) as TipoProducto)
+                )
               }
               aria-label="Filtrar por tipo"
             >
               <option value="">Todos los tipos</option>
-              {(Object.keys(TIPO_PRODUCTO_LABELS) as unknown as TipoProducto[]).map((value) => (
-                <option key={value} value={value}>
-                  {TIPO_PRODUCTO_LABELS[value]}
-                </option>
-              ))}
+              {(Object.keys(TIPO_PRODUCTO_LABELS) as unknown as TipoProducto[]).map(
+                (value) => (
+                  <option key={value} value={value}>
+                    {TIPO_PRODUCTO_LABELS[value]}
+                  </option>
+                )
+              )}
             </select>
           </div>
-        }
-      >
+        </div>
+
         {list.loading ? (
           <LoadingSpinner label="Cargando catálogo..." />
         ) : list.error ? (
-          <div className="p-3">
-            <AppAlert variant="danger" title="Error al cargar">
-              {list.error}
-            </AppAlert>
-          </div>
+          <AppAlert variant="danger" title="Error al cargar">
+            {list.error}
+          </AppAlert>
         ) : list.items.length === 0 ? (
           <EmptyState
             icon="bi-grid"
             title="Sin resultados"
             description={
               list.search || tipo !== undefined
-                ? 'Ningún producto coincide con los filtros.'
-                : 'Pronto vas a encontrar nuestros productos acá.'
+                ? "Ningún producto coincide con los filtros."
+                : "Pronto vas a encontrar nuestros productos acá."
             }
           />
         ) : (
           <>
-            <div className="row g-3">
+            <div className="catalog-grid">
               {list.items.map((item) => (
-                <div className="col-6 col-md-4 col-lg-3" key={item.id}>
-                  <Link
-                    href={`/catalogo/${item.id}`}
-                    className="card h-100 text-decoration-none border"
-                  >
+                <Link
+                  href={`/catalogo/${item.id}`}
+                  className="catalog-card"
+                  key={item.id}
+                >
+                  <div className="catalog-card-media">
                     <StorageImage
                       src={item.imagenUrl}
                       alt={item.nombre}
-                      className="card-img-top object-fit-cover"
-                      style={{ height: '12rem' }}
+                      className="h-100 w-100 object-fit-cover"
+                      style={{ height: "100%" }}
                       fallback={
-                        <div
-                          className="card-img-top bg-secondary-subtle d-flex align-items-center justify-content-center"
-                          style={{ height: '12rem' }}
-                        >
-                          <i className="bi bi-image fs-1 text-secondary" aria-hidden="true" />
+                        <div className="image-placeholder">
+                          <i className="bi bi-image" aria-hidden="true" />
+                          <span>Sin imagen</span>
                         </div>
                       }
                     />
-                    <div className="card-body">
-                      <div className="d-flex justify-content-between align-items-start gap-2">
-                        <span className="fw-semibold text-dark">{item.nombre}</span>
-                        {item.disponible ? (
-                          <span className="badge text-bg-success" title="Disponible">
-                            Disponible
-                          </span>
-                        ) : (
-                          <span className="badge text-bg-secondary" title="Sin stock">
-                            A consultar
-                          </span>
-                        )}
-                      </div>
-                      <div className="small text-muted mt-1">
-                        {TIPO_PRODUCTO_LABELS[item.tipo]}
-                        {item.categoria ? ` · ${item.categoria}` : ''}
-                      </div>
-                      <div className="fw-semibold mt-2">{formatMoney(item.precio)}</div>
+                  </div>
+
+                  <div className="catalog-card-body">
+                    <span className="catalog-card-category">
+                      {TIPO_PRODUCTO_LABELS[item.tipo]}
+                      {item.categoria ? ` · ${item.categoria}` : ""}
+                      {item.esPersonalizado ? " · A medida" : ""}
+                    </span>
+                    <h2 className="catalog-card-title">{item.nombre}</h2>
+                    <div className="catalog-card-footer">
+                      <span className="catalog-card-price">
+                        {formatMoney(item.precio)}
+                      </span>
+                      <span
+                        className={`availability${item.disponible ? "" : " is-off"}`}
+                      >
+                        {item.disponible ? "Disponible" : "A consultar"}
+                      </span>
                     </div>
-                  </Link>
-                </div>
+                  </div>
+                </Link>
               ))}
             </div>
-            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 border-top p-3">
-              <span className="small text-muted">
-                Página {list.page} de {Math.max(list.totalPages, 1)} · {list.totalItems} resultados
+
+            <div className="results-bar">
+              <span>
+                Página {list.page} de {Math.max(list.totalPages, 1)} ·{" "}
+                {list.totalItems} resultados
               </span>
-              <Pagination page={list.page} totalPages={list.totalPages} onPageChange={list.setPage} />
+              <Pagination
+                page={list.page}
+                totalPages={list.totalPages}
+                onPageChange={list.setPage}
+              />
             </div>
           </>
         )}
-      </PanelCard>
+      </section>
     </>
   );
 }

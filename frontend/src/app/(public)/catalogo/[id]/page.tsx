@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 /**
  * Detalle del catálogo público (functional-spec §9): ficha del producto
@@ -7,17 +7,16 @@
  * se muestran como inexistentes.
  */
 
-import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import { ApiError } from '@/services/api-client';
-import { getCatalogo } from '@/services/catalogo';
-import { formatMoney } from '@/lib/format';
-import { TIPO_PRODUCTO_LABELS, type CatalogoProducto } from '@/types/api';
-import { PanelCard } from '@/components/ui/cards';
-import { AppAlert } from '@/components/ui/app-alert';
-import { LoadingSpinner } from '@/components/ui/loading-spinner';
-import { StorageImage } from '@/components/ui/storage-image';
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { ApiError } from "@/services/api-client";
+import { getCatalogo } from "@/services/catalogo";
+import { formatMoney } from "@/lib/format";
+import { TIPO_PRODUCTO_LABELS, type CatalogoProducto } from "@/types/api";
+import { AppAlert } from "@/components/ui/app-alert";
+import { LoadingSpinner } from "@/components/ui/loading-spinner";
+import { StorageImage } from "@/components/ui/storage-image";
 
 export default function CatalogoDetailPage() {
   const params = useParams<{ id: string }>();
@@ -54,13 +53,13 @@ export default function CatalogoDetailPage() {
           setError(null);
         }
       } catch (err) {
-        if (!cancelled && (err as { name?: string }).name !== 'AbortError') {
+        if (!cancelled && (err as { name?: string }).name !== "AbortError") {
           setError(
             err instanceof ApiError && err.isNotFound
-              ? 'Este producto no existe o no está disponible.'
+              ? "Este producto no existe o no está disponible."
               : err instanceof Error
                 ? err.message
-                : 'No se pudo cargar el producto.'
+                : "No se pudo cargar el producto."
           );
         }
       }
@@ -76,7 +75,7 @@ export default function CatalogoDetailPage() {
   if (!validId) {
     return (
       <AppAlert variant="danger" title="Producto inexistente">
-        El identificador del producto no es válido.{' '}
+        El identificador del producto no es válido.{" "}
         <Link href="/catalogo">Volver al catálogo</Link>.
       </AppAlert>
     );
@@ -98,11 +97,12 @@ export default function CatalogoDetailPage() {
   }
 
   const imagenes = producto.imagenes;
-  const imagenPrincipal = imagenes.length > 0 ? imagenes[Math.min(mainIndex, imagenes.length - 1)] : null;
+  const imagenPrincipal =
+    imagenes.length > 0 ? imagenes[Math.min(mainIndex, imagenes.length - 1)] : null;
 
   return (
     <>
-      <nav aria-label="breadcrumb" className="mb-3">
+      <nav aria-label="breadcrumb" className="pt-4 mb-3">
         <ol className="breadcrumb small mb-0">
           <li className="breadcrumb-item">
             <Link href="/catalogo">Catálogo</Link>
@@ -113,122 +113,129 @@ export default function CatalogoDetailPage() {
         </ol>
       </nav>
 
-      <div className="row g-4">
+      <div className="row g-4 g-lg-5 pb-2">
         <div className="col-lg-7">
-          <PanelCard title="Galería">
-            <StorageImage
-              src={imagenPrincipal?.url}
-              alt={
-                imagenPrincipal
-                  ? `${producto.nombre} · imagen ${imagenPrincipal.orden + 1}`
-                  : producto.nombre
-              }
-              className="img-fluid rounded border w-100 object-fit-cover"
-              style={{ maxHeight: '26rem' }}
-              loading="eager"
-              fallback={
-                <div
-                  className="rounded border bg-secondary-subtle d-flex align-items-center justify-content-center w-100"
-                  style={{ height: '18rem' }}
-                >
-                  <div className="text-center text-secondary">
-                    <i className="bi bi-image fs-1" aria-hidden="true" />
-                    <div className="small">Sin imágenes</div>
+          <div className="detail-gallery">
+            <div className="detail-main-image">
+              <StorageImage
+                src={imagenPrincipal?.url}
+                alt={
+                  imagenPrincipal
+                    ? `${producto.nombre} · imagen ${imagenPrincipal.orden + 1}`
+                    : producto.nombre
+                }
+                className="h-100 w-100 object-fit-cover"
+                style={{ height: "100%" }}
+                loading="eager"
+                fallback={
+                  <div className="image-placeholder">
+                    <i className="bi bi-image" aria-hidden="true" />
+                    <span>Sin imágenes</span>
                   </div>
-                </div>
-              }
-            />
+                }
+              />
+            </div>
+          </div>
 
-            {imagenes.length > 1 ? (
-              <div className="d-flex flex-wrap gap-2 mt-3">
-                {imagenes.map((imagen, index) => (
-                  <button
-                    key={imagen.id}
-                    type="button"
-                    className={`btn p-0 border${index === mainIndex ? ' border-primary border-2' : ''}`}
-                    title={`Imagen ${index + 1}`}
-                    onClick={() => setMainIndex(index)}
-                  >
-                    <StorageImage
-                      src={imagen.url}
-                      alt={`Miniatura ${index + 1}`}
-                      className="rounded object-fit-cover"
-                      style={{ width: '4.5rem', height: '4.5rem' }}
-                      fallback={
-                        <span
-                          className="rounded bg-secondary-subtle d-inline-flex align-items-center justify-content-center"
-                          style={{ width: '4.5rem', height: '4.5rem' }}
-                        >
-                          <i className="bi bi-image text-secondary" aria-hidden="true" />
-                        </span>
-                      }
-                    />
-                  </button>
-                ))}
-              </div>
-            ) : null}
-          </PanelCard>
+          {imagenes.length > 1 ? (
+            <div className="detail-thumbs">
+              {imagenes.map((imagen, index) => (
+                <button
+                  key={imagen.id}
+                  type="button"
+                  className={`detail-thumb${index === mainIndex ? " active" : ""}`}
+                  title={`Imagen ${index + 1}`}
+                  aria-label={`Ver imagen ${index + 1}`}
+                  onClick={() => setMainIndex(index)}
+                >
+                  <StorageImage
+                    src={imagen.url}
+                    alt={`Miniatura ${index + 1}`}
+                    className="h-100 w-100 object-fit-cover"
+                    style={{ height: "100%" }}
+                    fallback={
+                      <div className="image-placeholder">
+                        <i className="bi bi-image" aria-hidden="true" />
+                      </div>
+                    }
+                  />
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
 
         <div className="col-lg-5">
-          <PanelCard title="Detalle">
-            <div className="d-flex flex-wrap justify-content-between align-items-start gap-2">
-              <h1 className="h4 mb-1">{producto.nombre}</h1>
-              {producto.disponible ? (
-                <span className="badge text-bg-success">Disponible</span>
-              ) : (
-                <span className="badge text-bg-secondary">A consultar</span>
-              )}
-            </div>
+          <div className="detail-summary">
+            <span className="detail-kicker">
+              {producto.esPersonalizado ? "Pieza a medida" : "Catálogo"}
+            </span>
+            <h1 className="detail-title">{producto.nombre}</h1>
 
-            <div className="mb-2">
-              <span className="badge text-bg-light border me-1">
-                {TIPO_PRODUCTO_LABELS[producto.tipo]}
-              </span>
+            <div className="detail-tags">
+              <span className="detail-tag">{TIPO_PRODUCTO_LABELS[producto.tipo]}</span>
               {producto.categoria ? (
-                <span className="badge text-bg-light border me-1">{producto.categoria}</span>
+                <span className="detail-tag">{producto.categoria}</span>
               ) : null}
               {producto.esPersonalizado ? (
-                <span className="badge text-bg-info">A medida</span>
+                <span className="detail-tag">A medida</span>
               ) : null}
             </div>
 
-            <p className="fs-4 fw-semibold mb-3">{formatMoney(producto.precio)}</p>
+            <p className="detail-price">{formatMoney(producto.precio)}</p>
 
-            {producto.descripcion ? <p className="text-muted">{producto.descripcion}</p> : null}
+            <span
+              className={`availability${producto.disponible ? "" : " is-off"}`}
+            >
+              {producto.disponible ? "Disponible" : "A consultar"}
+            </span>
 
-            <dl className="row mb-0 small">
+            {producto.descripcion ? (
+              <p className="detail-description mt-3">{producto.descripcion}</p>
+            ) : null}
+
+            <dl className="spec-list">
               {producto.material ? (
-                <>
-                  <dt className="col-5 text-muted">Material</dt>
-                  <dd className="col-7">{producto.material}</dd>
-                </>
+                <div className="spec-row">
+                  <dt>Material</dt>
+                  <dd>{producto.material}</dd>
+                </div>
               ) : null}
               {producto.acabado ? (
-                <>
-                  <dt className="col-5 text-muted">Acabado</dt>
-                  <dd className="col-7">{producto.acabado}</dd>
-                </>
+                <div className="spec-row">
+                  <dt>Acabado</dt>
+                  <dd>{producto.acabado}</dd>
+                </div>
               ) : null}
               {producto.color ? (
-                <>
-                  <dt className="col-5 text-muted">Color</dt>
-                  <dd className="col-7">{producto.color}</dd>
-                </>
+                <div className="spec-row">
+                  <dt>Color</dt>
+                  <dd>{producto.color}</dd>
+                </div>
               ) : null}
               {producto.dimensiones ? (
-                <>
-                  <dt className="col-5 text-muted">Medidas</dt>
-                  <dd className="col-7">{producto.dimensiones}</dd>
-                </>
+                <div className="spec-row">
+                  <dt>Medidas</dt>
+                  <dd>{producto.dimensiones}</dd>
+                </div>
               ) : null}
             </dl>
 
-            <div className="border-top mt-3 pt-3 small text-muted">
-              ¿Te interesa?{' '}
-              <Link href="/portal/presupuestos">Solicitá un presupuesto</Link> desde tu cuenta.
+            <div className="detail-actions">
+              <Link href="/portal/presupuestos" className="btn btn-primary">
+                <i className="bi bi-file-earmark-text me-1" aria-hidden="true" />
+                Solicitar presupuesto
+              </Link>
+              <Link href="/showroom" className="btn btn-outline-secondary">
+                Ver trabajos
+              </Link>
             </div>
-          </PanelCard>
+
+            <div className="detail-note">
+              ¿Te interesa esta pieza? Solicitá un presupuesto desde tu cuenta y
+              el equipo te responde con una propuesta a medida.
+            </div>
+          </div>
         </div>
       </div>
     </>

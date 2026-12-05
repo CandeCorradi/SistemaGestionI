@@ -1,44 +1,61 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Inter, Manrope } from "next/font/google";
+import Script from "next/script";
+import "bootstrap/dist/css/bootstrap.min.css";
+import "bootstrap-icons/font/bootstrap-icons.css";
 import "./globals.css";
-import 'bootstrap/dist/css/bootstrap.min.css';
-import 'bootstrap-icons/font/bootstrap-icons.css';
-import { AuthProvider } from '@/features/auth/auth-provider';
-import { ServiceWorkerRegister } from '@/components/pwa/service-worker-register';
+import { AuthProvider } from "@/features/auth/auth-provider";
+import { ServiceWorkerRegister } from "@/components/pwa/service-worker-register";
+import { THEME_SCRIPT } from "@/lib/theme";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const manrope = Manrope({
+  variable: "--font-manrope",
   subsets: ["latin"],
+  display: "swap",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
   title: {
-    default: "Sistema de Gestión",
-    template: "%s | Sistema de Gestión",
+    default: "Mueblería Corradi",
+    template: "%s | Mueblería Corradi",
   },
   description:
-    "Gestión integral de carpintería: clientes, proveedores, productos, presupuestos y pedidos.",
-  applicationName: "Sistema de Gestión",
+    "Carpintería contemporánea: catálogo, showroom, presupuestos y gestión integral de la mueblería.",
+  applicationName: "Mueblería Corradi",
   appleWebApp: {
     capable: true,
-    title: "Sistema Gestión",
+    title: "Corradi",
     statusBarStyle: "default",
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1f2937",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f3ede2" },
+    { media: "(prefers-color-scheme: dark)", color: "#191713" },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es" className={`${geistSans.variable} ${geistMono.variable}`}>
+    <html
+      lang="es"
+      data-bs-theme="light"
+      suppressHydrationWarning
+      className={`${manrope.variable} ${inter.variable}`}
+    >
       <body>
+        <Script
+          id="corradi-theme"
+          strategy="beforeInteractive"
+          dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }}
+        />
         <AuthProvider>{children}</AuthProvider>
         <ServiceWorkerRegister />
       </body>

@@ -1,55 +1,1458 @@
 /*
- * Estilos de la aplicación. Bootstrap 5.3.8 es el sistema visual
- * principal (AGENTS.md §33); aquí solo se agregan ajustes propios sin
- * competir con sus reglas.
+ * Sistema visual de Mueblería Corradi.
+ *
+ * Bootstrap 5.3.8 sigue siendo la base (AGENTS.md §3.3), pero la identidad
+ * se construye con tokens propios: verde oliva, crema, nogal, terracota y
+ * blanco cálido. El modo nocturno no invierte colores: tiene su propia
+ * paleta, más profunda y cálida.
+ *
+ * Orden de carga: bootstrap.min.css → globals.css. Este archivo puede
+ * sobrescribir variables y componentes de Bootstrap sin !important salvo
+ * en utilidades que Bootstrap declara como importantes.
  */
 
-html,
+/* ------------------------------------------------------------------ */
+/* 1. Tokens de color                                                  */
+/* ------------------------------------------------------------------ */
+
+:root {
+  --corradi-cream: #f3ede2;
+  --corradi-cream-deep: #e9e0d0;
+  --corradi-white: #fcfaf5;
+  --corradi-surface: var(--corradi-white);
+  --corradi-surface-2: var(--corradi-cream-deep);
+  --corradi-surface-3: #e3d9c7;
+  --corradi-ink: #2f2a22;
+  --corradi-muted: #746b5d;
+  --corradi-heading: #493324;
+  --corradi-walnut: #5b4030;
+  --corradi-line: #ded3c1;
+  --corradi-line-strong: #c9b9a4;
+  --corradi-olive: #556b48;
+  --corradi-olive-deep: #3f5135;
+  --corradi-olive-soft: #e4ead9;
+  --corradi-on-olive: #fbf8ef;
+  --corradi-terracotta: #b26045;
+  --corradi-terracotta-deep: #8f4934;
+  --corradi-terracotta-soft: #f2ded3;
+  --corradi-amber: #a97a2f;
+  --corradi-amber-deep: #7a5618;
+  --corradi-amber-soft: #f4e7c9;
+  --corradi-sage: #5f746b;
+  --corradi-sage-deep: #3f554d;
+  --corradi-sage-soft: #e0e8e4;
+  --corradi-danger: #a94f38;
+  --corradi-danger-deep: #843b29;
+  --corradi-danger-soft: #f4ddd5;
+  --corradi-on-solid: #fbf8ef;
+  --corradi-hover: #eee6d9;
+  --corradi-focus: rgba(91, 64, 48, 0.26);
+  --corradi-shadow-sm: 0 1px 2px rgba(57, 42, 27, 0.05);
+  --corradi-shadow:
+    0 1px 2px rgba(57, 42, 27, 0.05),
+    0 12px 30px rgba(57, 42, 27, 0.05);
+  --corradi-header-bg: rgba(243, 237, 226, 0.94);
+  --corradi-sidebar: #35281f;
+  --corradi-sidebar-text: #d8cbb9;
+  --corradi-sidebar-muted: #a89882;
+  --corradi-sidebar-active: #556b48;
+  --corradi-radius-xs: 0.3rem;
+  --corradi-radius-sm: 0.45rem;
+  --corradi-radius: 0.65rem;
+  --corradi-radius-lg: 0.9rem;
+  --corradi-radius-xl: 1.1rem;
+
+  /* Bootstrap: color y superficies */
+  --bs-body-bg: var(--corradi-cream);
+  --bs-body-bg-rgb: 243, 237, 226;
+  --bs-body-color: var(--corradi-ink);
+  --bs-body-color-rgb: 47, 42, 34;
+  --bs-emphasis-color: var(--corradi-heading);
+  --bs-emphasis-color-rgb: 73, 51, 36;
+  --bs-secondary-color: var(--corradi-muted);
+  --bs-secondary-color-rgb: 116, 107, 93;
+  --bs-secondary-bg: var(--corradi-cream-deep);
+  --bs-secondary-bg-rgb: 233, 224, 208;
+  --bs-tertiary-color: var(--corradi-muted);
+  --bs-tertiary-bg: #e3d9c7;
+  --bs-tertiary-bg-rgb: 227, 217, 199;
+  --bs-heading-color: var(--corradi-heading);
+  --bs-border-color: var(--corradi-line);
+  --bs-border-color-translucent: rgba(91, 64, 48, 0.14);
+  --bs-primary: var(--corradi-olive);
+  --bs-primary-rgb: 85, 107, 72;
+  --bs-secondary: var(--corradi-muted);
+  --bs-secondary-rgb: 116, 107, 93;
+  --bs-success: var(--corradi-olive);
+  --bs-success-rgb: 85, 107, 72;
+  --bs-info: var(--corradi-sage);
+  --bs-info-rgb: 95, 116, 107;
+  --bs-warning: var(--corradi-amber);
+  --bs-warning-rgb: 169, 122, 47;
+  --bs-danger: var(--corradi-danger);
+  --bs-danger-rgb: 169, 79, 56;
+  --bs-light: var(--corradi-cream);
+  --bs-light-rgb: 243, 237, 226;
+  --bs-dark: var(--corradi-heading);
+  --bs-dark-rgb: 73, 51, 36;
+  --bs-link-color: var(--corradi-olive);
+  --bs-link-color-rgb: 85, 107, 72;
+  --bs-link-hover-color: var(--corradi-walnut);
+  --bs-link-hover-color-rgb: 91, 64, 48;
+  --bs-focus-ring-color: rgba(85, 107, 72, 0.28);
+  --bs-form-valid-color: var(--corradi-olive);
+  --bs-form-valid-border-color: var(--corradi-olive);
+  --bs-form-invalid-color: var(--corradi-danger);
+  --bs-form-invalid-border-color: var(--corradi-danger);
+
+  /* Bootstrap: tipografía y radios */
+  --bs-font-sans-serif: var(--font-inter), "Segoe UI", system-ui, sans-serif;
+  --bs-body-font-family: var(--font-inter), "Segoe UI", system-ui, sans-serif;
+  --bs-body-font-size: 1rem;
+  --bs-body-font-weight: 400;
+  --bs-body-line-height: 1.55;
+  --bs-headings-font-family: var(--font-manrope), var(--font-inter), sans-serif;
+  --bs-headings-font-weight: 650;
+  --bs-border-radius: var(--corradi-radius);
+  --bs-border-radius-sm: var(--corradi-radius-sm);
+  --bs-border-radius-lg: var(--corradi-radius-lg);
+  --bs-border-radius-xl: var(--corradi-radius-xl);
+  --bs-border-radius-xxl: 1.25rem;
+}
+
+[data-bs-theme="dark"] {
+  --corradi-cream: #191713;
+  --corradi-cream-deep: #211e19;
+  --corradi-white: #211e19;
+  --corradi-surface: var(--corradi-white);
+  --corradi-surface-2: #2a261f;
+  --corradi-surface-3: #332e26;
+  --corradi-ink: #efe8db;
+  --corradi-muted: #a99e8d;
+  --corradi-heading: #f0e2cf;
+  --corradi-walnut: #d8c3a8;
+  --corradi-line: #3a342b;
+  --corradi-line-strong: #4c4438;
+  --corradi-olive: #8fa377;
+  --corradi-olive-deep: #a6b88f;
+  --corradi-olive-soft: #2b3426;
+  --corradi-on-olive: #171a12;
+  --corradi-terracotta: #d18b6f;
+  --corradi-terracotta-deep: #e0a189;
+  --corradi-terracotta-soft: #382722;
+  --corradi-amber: #d2a65f;
+  --corradi-amber-deep: #e8c88d;
+  --corradi-amber-soft: #3a3020;
+  --corradi-sage: #8fa89f;
+  --corradi-sage-deep: #b8cec6;
+  --corradi-sage-soft: #25312d;
+  --corradi-danger: #d18b6f;
+  --corradi-danger-deep: #e0a189;
+  --corradi-danger-soft: #3a2721;
+  --corradi-on-solid: #191713;
+  --corradi-hover: #2b261f;
+  --corradi-focus: rgba(209, 139, 111, 0.32);
+  --corradi-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --corradi-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.35),
+    0 14px 34px rgba(0, 0, 0, 0.22);
+  --corradi-header-bg: rgba(25, 23, 19, 0.94);
+  --corradi-sidebar: #14120f;
+  --corradi-sidebar-text: #d4c8b7;
+  --corradi-sidebar-muted: #9b8e7c;
+  --corradi-sidebar-active: #6f8259;
+
+  --bs-body-bg: var(--corradi-cream);
+  --bs-body-bg-rgb: 25, 23, 19;
+  --bs-body-color: var(--corradi-ink);
+  --bs-body-color-rgb: 239, 232, 219;
+  --bs-emphasis-color: var(--corradi-heading);
+  --bs-emphasis-color-rgb: 240, 226, 207;
+  --bs-secondary-color: var(--corradi-muted);
+  --bs-secondary-color-rgb: 169, 158, 141;
+  --bs-secondary-bg: var(--corradi-cream-deep);
+  --bs-secondary-bg-rgb: 33, 30, 25;
+  --bs-tertiary-color: var(--corradi-muted);
+  --bs-tertiary-bg: #332e26;
+  --bs-tertiary-bg-rgb: 51, 46, 38;
+  --bs-heading-color: var(--corradi-heading);
+  --bs-border-color: var(--corradi-line);
+  --bs-border-color-translucent: rgba(240, 226, 207, 0.13);
+  --bs-primary: var(--corradi-olive);
+  --bs-primary-rgb: 143, 163, 119;
+  --bs-secondary: var(--corradi-muted);
+  --bs-secondary-rgb: 169, 158, 141;
+  --bs-success: var(--corradi-olive);
+  --bs-success-rgb: 143, 163, 119;
+  --bs-info: var(--corradi-sage);
+  --bs-info-rgb: 143, 168, 159;
+  --bs-warning: var(--corradi-amber);
+  --bs-warning-rgb: 210, 166, 95;
+  --bs-danger: var(--corradi-danger);
+  --bs-danger-rgb: 209, 139, 111;
+  --bs-light: var(--corradi-cream);
+  --bs-light-rgb: 25, 23, 19;
+  --bs-dark: var(--corradi-heading);
+  --bs-dark-rgb: 240, 226, 207;
+  --bs-link-color: var(--corradi-olive);
+  --bs-link-color-rgb: 143, 163, 119;
+  --bs-link-hover-color: var(--corradi-terracotta);
+  --bs-link-hover-color-rgb: 209, 139, 111;
+  --bs-focus-ring-color: rgba(143, 163, 119, 0.3);
+  --bs-form-valid-color: var(--corradi-olive);
+  --bs-form-valid-border-color: var(--corradi-olive);
+  --bs-form-invalid-color: var(--corradi-danger);
+  --bs-form-invalid-border-color: var(--corradi-danger);
+}
+
+/* ------------------------------------------------------------------ */
+/* 2. Base tipográfica                                                 */
+/* ------------------------------------------------------------------ */
+
+html {
+  scroll-behavior: smooth;
+}
+
 body {
+  background-color: var(--corradi-cream);
+  color: var(--corradi-ink);
+  font-family: var(--font-inter), "Segoe UI", system-ui, sans-serif;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.h1,
+.h2,
+.h3,
+.h4,
+.h5,
+.h6 {
+  color: var(--bs-heading-color);
+  font-family: var(--font-manrope), var(--font-inter), sans-serif;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+h1,
+.h1 {
+  font-weight: 680;
+  letter-spacing: -0.035em;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+a {
+  color: var(--bs-link-color);
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 0.18em;
+}
+
+a:hover {
+  color: var(--bs-link-hover-color);
+}
+
+::selection {
+  background: var(--corradi-olive-soft);
+  color: var(--corradi-heading);
+}
+
+:focus-visible {
+  outline: 2px solid var(--corradi-terracotta);
+  outline-offset: 2px;
+}
+
+code {
+  background: var(--corradi-surface-2, var(--corradi-cream-deep));
+  border-radius: var(--corradi-radius-xs);
+  color: var(--corradi-terracotta-deep);
+  padding: 0.08rem 0.32rem;
+}
+
+/* ------------------------------------------------------------------ */
+/* 3. Marca                                                            */
+/* ------------------------------------------------------------------ */
+
+.brand {
+  align-items: center;
+  color: var(--corradi-heading);
+  display: inline-flex;
+  flex: none;
+  gap: 0.65rem;
+  text-decoration: none;
+}
+
+.brand:hover {
+  color: var(--corradi-heading);
+}
+
+.brand-mark {
+  align-items: center;
+  background: var(--corradi-olive);
+  border-radius: 0.6rem;
+  color: var(--corradi-on-olive);
+  display: inline-flex;
+  flex: none;
+  height: 2.5rem;
+  justify-content: center;
+  width: 2.5rem;
+}
+
+.brand-mark svg {
+  height: 2rem;
+  width: 2rem;
+}
+
+.brand-copy {
+  display: flex;
+  flex-direction: column;
+  line-height: 1;
+}
+
+.brand-kicker {
+  color: var(--corradi-terracotta);
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  margin-bottom: 0.18rem;
+  text-transform: uppercase;
+}
+
+.brand-name {
+  font-family: var(--font-manrope), var(--font-inter), sans-serif;
+  font-size: 1.18rem;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+
+/* ------------------------------------------------------------------ */
+/* 4. Cabecera y navegación pública                                    */
+/* ------------------------------------------------------------------ */
+
+.site-header {
+  backdrop-filter: blur(10px);
+  background: var(--corradi-header-bg);
+  border-bottom: 1px solid var(--corradi-line);
+  position: sticky;
+  top: 0;
+  z-index: 1030;
+}
+
+.site-header-row {
+  align-items: center;
+  display: flex;
+  gap: 1rem;
+  min-height: 4.75rem;
+}
+
+.site-nav {
+  display: flex;
+  gap: 1.75rem;
+  margin-left: 1.5rem;
+}
+
+.site-nav a {
+  color: var(--corradi-muted);
+  font-size: 0.92rem;
+  font-weight: 600;
+  padding: 0.35rem 0;
+  position: relative;
+  text-decoration: none;
+  transition: color 160ms ease;
+}
+
+.site-nav a::after {
+  background: var(--corradi-terracotta);
+  bottom: -0.15rem;
+  content: "";
+  height: 2px;
+  left: 0;
+  opacity: 0;
+  position: absolute;
+  transform: scaleX(0.6);
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease;
+  width: 100%;
+}
+
+.site-nav a:hover,
+.site-nav a.active {
+  color: var(--corradi-heading);
+}
+
+.site-nav a:hover::after,
+.site-nav a.active::after {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+.site-actions {
+  align-items: center;
+  display: flex;
+  gap: 0.55rem;
+  margin-left: auto;
+}
+
+.site-actions .btn {
+  white-space: nowrap;
+}
+
+.cart-button {
+  position: relative;
+}
+
+.cart-count {
+  background: var(--corradi-terracotta);
+  border: 2px solid var(--corradi-cream);
+  border-radius: 999px;
+  color: var(--corradi-on-solid);
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1;
+  min-width: 1.1rem;
+  padding: 0.18rem 0.28rem;
+  position: absolute;
+  right: -0.3rem;
+  top: -0.3rem;
+}
+
+/* ------------------------------------------------------------------ */
+/* 5. Encabezado editorial de secciones públicas                       */
+/* ------------------------------------------------------------------ */
+
+.public-page-head {
+  padding: clamp(1.75rem, 4vw, 3.25rem) 0 1.4rem;
+}
+
+.public-page-top {
+  align-items: center;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  margin-bottom: clamp(1.75rem, 4vw, 3rem);
+}
+
+.public-page-top .btn {
+  color: var(--corradi-muted);
+}
+
+.public-page-top .btn:hover {
+  color: var(--corradi-heading);
+}
+
+.public-eyebrow {
+  color: var(--corradi-terracotta);
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  margin-bottom: 0.6rem;
+  text-transform: uppercase;
+}
+
+.public-page-head h1 {
+  font-size: clamp(2.4rem, 5vw, 4rem);
+  line-height: 1.02;
+  margin: 0 0 0.75rem;
+  max-width: 18ch;
+}
+
+.public-page-subtitle {
+  color: var(--corradi-muted);
+  font-size: clamp(0.98rem, 1.4vw, 1.08rem);
+  margin: 0;
+  max-width: 44rem;
+}
+
+.public-rule {
+  border-top: 1px solid var(--corradi-line);
+  margin-top: 1.75rem;
+}
+
+/* ------------------------------------------------------------------ */
+/* 6. Catálogo y showroom                                              */
+/* ------------------------------------------------------------------ */
+
+.catalog-toolbar {
+  align-items: center;
+  border-bottom: 1px solid var(--corradi-line);
+  border-top: 1px solid var(--corradi-line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: space-between;
+  margin-bottom: 1.9rem;
+  padding: 0.9rem 0;
+}
+
+.catalog-count {
+  color: var(--corradi-muted);
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.catalog-filters {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.filter-search {
+  width: 18rem;
+}
+
+.filter-select {
+  width: 10rem;
+}
+
+.catalog-grid {
+  display: grid;
+  gap: clamp(1.5rem, 3vw, 2.5rem) clamp(1rem, 2vw, 1.6rem);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 768px) {
+  .catalog-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 992px) {
+  .catalog-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.catalog-card {
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  text-decoration: none;
+}
+
+.catalog-card:hover {
+  color: inherit;
+}
+
+.catalog-card-media {
+  aspect-ratio: 4 / 3;
+  background: var(--corradi-cream-deep);
+  border-radius: var(--corradi-radius-lg);
+  overflow: hidden;
+  position: relative;
+}
+
+.catalog-card-media img {
+  height: 100%;
+  object-fit: cover;
+  transition: transform 480ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  width: 100%;
+}
+
+.catalog-card:hover .catalog-card-media img {
+  transform: scale(1.025);
+}
+
+.catalog-card-body {
+  padding: 0.95rem 0.1rem 0;
+}
+
+.catalog-card-category {
+  color: var(--corradi-muted);
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  margin-bottom: 0.35rem;
+  text-transform: uppercase;
+}
+
+.catalog-card-title {
+  color: var(--corradi-heading);
+  font-family: var(--font-manrope), var(--font-inter), sans-serif;
+  font-size: clamp(1.05rem, 1.5vw, 1.22rem);
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  margin: 0;
+}
+
+.catalog-card-price {
+  color: var(--corradi-ink);
+  font-family: var(--font-manrope), var(--font-inter), sans-serif;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-top: 0.5rem;
+}
+
+.catalog-card-footer {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.6rem;
+  justify-content: space-between;
+  margin-top: 0.45rem;
+}
+
+.availability {
+  align-items: center;
+  color: var(--corradi-muted);
+  display: inline-flex;
+  font-size: 0.76rem;
+  gap: 0.4rem;
+}
+
+.availability::before {
+  background: var(--corradi-olive);
+  border-radius: 999px;
+  content: "";
+  height: 0.4rem;
+  width: 0.4rem;
+}
+
+.availability.is-off::before {
+  background: var(--corradi-terracotta);
+}
+
+.image-placeholder {
+  align-items: center;
+  background: var(--corradi-cream-deep);
+  color: var(--corradi-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  height: 100%;
+  justify-content: center;
+  width: 100%;
+}
+
+.image-placeholder i {
+  font-size: 2rem;
+  opacity: 0.8;
+}
+
+.image-placeholder span {
+  font-size: 0.75rem;
+}
+
+.showroom-card {
+  color: inherit;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  text-decoration: none;
+}
+
+.showroom-card:hover {
+  color: inherit;
+}
+
+.showroom-card-media {
+  aspect-ratio: 4 / 5;
+  background: var(--corradi-cream-deep);
+  border-radius: var(--corradi-radius-lg);
+  overflow: hidden;
+  position: relative;
+}
+
+.showroom-card-media img {
+  height: 100%;
+  object-fit: cover;
+  transition: transform 480ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  width: 100%;
+}
+
+.showroom-card:hover .showroom-card-media img {
+  transform: scale(1.025);
+}
+
+.showroom-card-media .featured-flag {
+  left: 0.75rem;
+  position: absolute;
+  top: 0.75rem;
+  z-index: 1;
+}
+
+.showroom-card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 0.95rem 0.1rem 0;
+}
+
+.showroom-card-title {
+  color: var(--corradi-heading);
+  font-family: var(--font-manrope), var(--font-inter), sans-serif;
+  font-size: 1.08rem;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+  margin: 0;
+}
+
+.showroom-card-meta {
+  color: var(--corradi-muted);
+  font-size: 0.78rem;
+  margin-top: 0.35rem;
+}
+
+.showroom-card-footer {
+  align-items: center;
+  display: flex;
+  gap: 0.6rem;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: 0.9rem;
+}
+
+.featured-flag {
+  align-items: center;
+  background: var(--corradi-terracotta-soft);
+  border-radius: var(--corradi-radius-xs);
+  color: var(--corradi-terracotta-deep);
+  display: inline-flex;
+  font-size: 0.68rem;
+  font-weight: 700;
+  gap: 0.32rem;
+  letter-spacing: 0.04em;
+  padding: 0.25rem 0.45rem;
+  text-transform: uppercase;
+}
+
+.results-bar {
+  align-items: center;
+  border-top: 1px solid var(--corradi-line);
+  color: var(--corradi-muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: space-between;
+  margin-top: 2rem;
+  padding-top: 1.1rem;
+}
+
+/* ------------------------------------------------------------------ */
+/* 7. Fichas de detalle (catálogo y showroom)                          */
+/* ------------------------------------------------------------------ */
+
+.detail-gallery {
+  background: var(--corradi-cream-deep);
+  border-radius: var(--corradi-radius-lg);
+  overflow: hidden;
+  position: relative;
+}
+
+.detail-main-image {
+  aspect-ratio: 4 / 3;
+  width: 100%;
+}
+
+.detail-main-image img {
+  height: 100%;
+  object-fit: cover;
+  width: 100%;
+}
+
+.detail-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-top: 0.75rem;
+}
+
+.detail-thumb {
+  background: var(--corradi-cream-deep);
+  border: 2px solid transparent;
+  border-radius: var(--corradi-radius-sm);
+  height: 4.4rem;
+  overflow: hidden;
+  padding: 0;
+  transition:
+    border-color 160ms ease,
+    opacity 160ms ease;
+  width: 4.4rem;
+}
+
+.detail-thumb img {
+  height: 100%;
+  object-fit: cover;
+  width: 100%;
+}
+
+.detail-thumb:hover {
+  opacity: 0.86;
+}
+
+.detail-thumb.active {
+  border-color: var(--corradi-olive);
+}
+
+.detail-summary {
+  padding-top: 0.25rem;
+}
+
+.detail-kicker {
+  color: var(--corradi-terracotta);
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  margin-bottom: 0.5rem;
+  text-transform: uppercase;
+}
+
+.detail-title {
+  color: var(--corradi-heading);
+  font-size: clamp(1.9rem, 3.2vw, 2.7rem);
+  line-height: 1.05;
+  margin-bottom: 0.75rem;
+}
+
+.detail-price {
+  color: var(--corradi-heading);
+  font-family: var(--font-manrope), var(--font-inter), sans-serif;
+  font-size: clamp(1.45rem, 2.4vw, 1.9rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  margin: 1.1rem 0 1.2rem;
+}
+
+.detail-description {
+  color: var(--corradi-muted);
+  font-size: 0.98rem;
+  line-height: 1.65;
+  margin-bottom: 1.4rem;
+}
+
+.detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 1.4rem;
+}
+
+.detail-tag {
+  background: var(--corradi-surface-2, var(--corradi-cream-deep));
+  border: 1px solid var(--corradi-line);
+  border-radius: var(--corradi-radius-xs);
+  color: var(--corradi-muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 0.25rem 0.5rem;
+}
+
+.spec-list {
+  border-top: 1px solid var(--corradi-line);
+  margin: 1.25rem 0 0;
+}
+
+.spec-row {
+  border-bottom: 1px solid var(--corradi-line);
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: 8.5rem 1fr;
+  padding: 0.65rem 0;
+}
+
+.spec-row dt {
+  color: var(--corradi-muted);
+  font-size: 0.8rem;
+  font-weight: 550;
+}
+
+.spec-row dd {
+  color: var(--corradi-ink);
+  font-size: 0.88rem;
+  margin: 0;
+}
+
+.detail-note {
+  border-top: 1px solid var(--corradi-line);
+  color: var(--corradi-muted);
+  font-size: 0.82rem;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+}
+
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1.35rem;
+}
+
+/* ------------------------------------------------------------------ */
+/* 8. Pie de página                                                    */
+/* ------------------------------------------------------------------ */
+
+.site-footer {
+  background: var(--corradi-white);
+  border-top: 1px solid var(--corradi-line);
+  margin-top: clamp(3rem, 6vw, 5rem);
+}
+
+.site-footer-grid {
+  display: grid;
+  gap: 2rem;
+  grid-template-columns: 1fr;
+  padding: 2.5rem 0;
+}
+
+@media (min-width: 768px) {
+  .site-footer-grid {
+    grid-template-columns: 1.5fr 1fr 1fr;
+  }
+}
+
+.site-footer-brand p {
+  color: var(--corradi-muted);
+  font-size: 0.86rem;
+  margin: 0.9rem 0 0;
+  max-width: 24rem;
+}
+
+.site-footer-title {
+  color: var(--corradi-heading);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  margin-bottom: 0.75rem;
+  text-transform: uppercase;
+}
+
+.site-footer-links {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.site-footer-links a {
+  color: var(--corradi-muted);
+  font-size: 0.86rem;
+  text-decoration: none;
+}
+
+.site-footer-links a:hover {
+  color: var(--corradi-heading);
+}
+
+.site-footer-bottom {
+  border-top: 1px solid var(--corradi-line);
+  color: var(--corradi-muted);
+  font-size: 0.78rem;
+  padding: 1rem 0 1.25rem;
+}
+
+/* ------------------------------------------------------------------ */
+/* 9. Botonera                                                         */
+/* ------------------------------------------------------------------ */
+
+.btn {
+  --bs-btn-font-family: var(--font-inter), "Segoe UI", system-ui, sans-serif;
+  --bs-btn-font-weight: 600;
+  --bs-btn-border-radius: var(--corradi-radius-sm);
+  --bs-btn-focus-box-shadow: 0 0 0 0.2rem var(--corradi-focus);
+  align-items: center;
+  display: inline-flex;
+  gap: 0.35rem;
+  justify-content: center;
+  letter-spacing: 0.005em;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.btn:focus-visible {
+  outline: none;
+}
+
+.btn-primary {
+  --bs-btn-bg: var(--corradi-olive);
+  --bs-btn-border-color: var(--corradi-olive);
+  --bs-btn-color: var(--corradi-on-olive);
+  --bs-btn-hover-bg: var(--corradi-olive-deep);
+  --bs-btn-hover-border-color: var(--corradi-olive-deep);
+  --bs-btn-hover-color: var(--corradi-on-olive);
+  --bs-btn-active-bg: var(--corradi-olive-deep);
+  --bs-btn-active-border-color: var(--corradi-olive-deep);
+  --bs-btn-active-color: var(--corradi-on-olive);
+  --bs-btn-disabled-bg: var(--corradi-olive);
+  --bs-btn-disabled-border-color: var(--corradi-olive);
+  --bs-btn-disabled-color: var(--corradi-on-olive);
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--corradi-olive);
+  --bs-btn-border-color: var(--corradi-olive);
+  --bs-btn-hover-bg: var(--corradi-olive);
+  --bs-btn-hover-border-color: var(--corradi-olive);
+  --bs-btn-hover-color: var(--corradi-on-olive);
+  --bs-btn-active-bg: var(--corradi-olive);
+  --bs-btn-active-border-color: var(--corradi-olive);
+  --bs-btn-active-color: var(--corradi-on-olive);
+}
+
+.btn-secondary {
+  --bs-btn-bg: var(--corradi-surface-2, var(--corradi-cream-deep));
+  --bs-btn-border-color: var(--corradi-line-strong);
+  --bs-btn-color: var(--corradi-ink);
+  --bs-btn-hover-bg: var(--corradi-surface-3, var(--corradi-cream-deep));
+  --bs-btn-hover-border-color: var(--corradi-line-strong);
+  --bs-btn-hover-color: var(--corradi-heading);
+  --bs-btn-active-bg: var(--corradi-surface-3, var(--corradi-cream-deep));
+  --bs-btn-active-border-color: var(--corradi-line-strong);
+  --bs-btn-active-color: var(--corradi-heading);
+}
+
+.btn-outline-secondary {
+  --bs-btn-color: var(--corradi-walnut);
+  --bs-btn-border-color: var(--corradi-line-strong);
+  --bs-btn-hover-bg: var(--corradi-surface-2, var(--corradi-cream-deep));
+  --bs-btn-hover-border-color: var(--corradi-line-strong);
+  --bs-btn-hover-color: var(--corradi-heading);
+  --bs-btn-active-bg: var(--corradi-surface-2, var(--corradi-cream-deep));
+  --bs-btn-active-border-color: var(--corradi-line-strong);
+  --bs-btn-active-color: var(--corradi-heading);
+}
+
+.btn-success {
+  --bs-btn-bg: var(--corradi-olive);
+  --bs-btn-border-color: var(--corradi-olive);
+  --bs-btn-color: var(--corradi-on-olive);
+  --bs-btn-hover-bg: var(--corradi-olive-deep);
+  --bs-btn-hover-border-color: var(--corradi-olive-deep);
+  --bs-btn-hover-color: var(--corradi-on-olive);
+  --bs-btn-active-bg: var(--corradi-olive-deep);
+  --bs-btn-active-border-color: var(--corradi-olive-deep);
+  --bs-btn-active-color: var(--corradi-on-olive);
+}
+
+.btn-outline-success {
+  --bs-btn-color: var(--corradi-olive);
+  --bs-btn-border-color: var(--corradi-olive);
+  --bs-btn-hover-bg: var(--corradi-olive);
+  --bs-btn-hover-border-color: var(--corradi-olive);
+  --bs-btn-hover-color: var(--corradi-on-olive);
+  --bs-btn-active-bg: var(--corradi-olive);
+  --bs-btn-active-border-color: var(--corradi-olive);
+  --bs-btn-active-color: var(--corradi-on-olive);
+}
+
+.btn-danger {
+  --bs-btn-bg: var(--corradi-danger);
+  --bs-btn-border-color: var(--corradi-danger);
+  --bs-btn-color: var(--corradi-on-solid);
+  --bs-btn-hover-bg: var(--corradi-danger-deep);
+  --bs-btn-hover-border-color: var(--corradi-danger-deep);
+  --bs-btn-hover-color: var(--corradi-on-solid);
+  --bs-btn-active-bg: var(--corradi-danger-deep);
+  --bs-btn-active-border-color: var(--corradi-danger-deep);
+  --bs-btn-active-color: var(--corradi-on-solid);
+}
+
+.btn-outline-danger {
+  --bs-btn-color: var(--corradi-danger);
+  --bs-btn-border-color: var(--corradi-danger);
+  --bs-btn-hover-bg: var(--corradi-danger);
+  --bs-btn-hover-border-color: var(--corradi-danger);
+  --bs-btn-hover-color: var(--corradi-on-solid);
+  --bs-btn-active-bg: var(--corradi-danger);
+  --bs-btn-active-border-color: var(--corradi-danger);
+  --bs-btn-active-color: var(--corradi-on-solid);
+}
+
+.btn-warning {
+  --bs-btn-bg: var(--corradi-amber);
+  --bs-btn-border-color: var(--corradi-amber);
+  --bs-btn-color: var(--corradi-on-solid);
+  --bs-btn-hover-bg: var(--corradi-amber-deep);
+  --bs-btn-hover-border-color: var(--corradi-amber-deep);
+  --bs-btn-hover-color: var(--corradi-on-solid);
+}
+
+.btn-info {
+  --bs-btn-bg: var(--corradi-sage);
+  --bs-btn-border-color: var(--corradi-sage);
+  --bs-btn-color: var(--corradi-on-solid);
+  --bs-btn-hover-bg: var(--corradi-sage-deep);
+  --bs-btn-hover-border-color: var(--corradi-sage-deep);
+  --bs-btn-hover-color: var(--corradi-on-solid);
+}
+
+.btn-outline-info {
+  --bs-btn-color: var(--corradi-sage);
+  --bs-btn-border-color: var(--corradi-sage);
+  --bs-btn-hover-bg: var(--corradi-sage);
+  --bs-btn-hover-border-color: var(--corradi-sage);
+  --bs-btn-hover-color: var(--corradi-on-solid);
+}
+
+.btn-link {
+  --bs-btn-color: var(--corradi-olive);
+  --bs-btn-hover-color: var(--corradi-walnut);
+  --bs-btn-font-weight: 600;
+  text-decoration: none;
+}
+
+.btn-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.btn-sm {
+  --bs-btn-padding-y: 0.36rem;
+  --bs-btn-padding-x: 0.68rem;
+  --bs-btn-font-size: 0.82rem;
+}
+
+.btn-lg {
+  --bs-btn-padding-y: 0.68rem;
+  --bs-btn-padding-x: 1.15rem;
+  --bs-btn-font-size: 1rem;
+}
+
+/* ------------------------------------------------------------------ */
+/* 10. Tarjetas, paneles e indicadores                                 */
+/* ------------------------------------------------------------------ */
+
+.card {
+  --bs-card-bg: var(--corradi-white);
+  --bs-card-border-color: var(--corradi-line);
+  --bs-card-border-radius: var(--corradi-radius);
+  --bs-card-inner-border-radius: calc(var(--corradi-radius) - 1px);
+  --bs-card-color: var(--corradi-ink);
+  --bs-card-cap-bg: transparent;
+  --bs-card-cap-color: var(--corradi-heading);
+  box-shadow: var(--corradi-shadow-sm);
+}
+
+.card-header {
+  border-bottom: 1px solid var(--corradi-line);
+  padding: 0.95rem 1.15rem;
+}
+
+.card-header h5,
+.card-header .h5 {
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.card-body {
+  padding: 1.15rem;
+}
+
+.card-footer {
+  background: transparent;
+  border-top: 1px solid var(--corradi-line);
+}
+
+.shadow-sm {
+  box-shadow: var(--corradi-shadow-sm) !important;
+}
+
+.shadow {
+  box-shadow: var(--corradi-shadow) !important;
+}
+
+.stat-card {
+  background: var(--corradi-white);
+  border: 1px solid var(--corradi-line);
+  box-shadow: none;
   height: 100%;
 }
 
-body {
-  background-color: #f5f6f8;
+.stat-card .card-body {
+  padding: 1rem 1.1rem;
 }
 
-/* Shell del panel administrativo */
+.stat-card-top {
+  align-items: flex-start;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+}
+
+.stat-card-title {
+  color: var(--corradi-muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  line-height: 1.35;
+  text-transform: uppercase;
+}
+
+.stat-card-icon {
+  align-items: center;
+  background: var(--corradi-olive-soft);
+  border-radius: var(--corradi-radius-sm);
+  color: var(--corradi-olive-deep);
+  display: inline-flex;
+  flex: none;
+  font-size: 1rem;
+  height: 2.1rem;
+  justify-content: center;
+  width: 2.1rem;
+}
+
+.stat-card-value {
+  color: var(--corradi-heading);
+  font-family: var(--font-manrope), var(--font-inter), sans-serif;
+  font-size: clamp(1.35rem, 2vw, 1.6rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  margin-top: 0.55rem;
+}
+
+.stat-card-footer {
+  color: var(--corradi-muted);
+  font-size: 0.76rem;
+  line-height: 1.35;
+  margin-top: 0.35rem;
+}
+
+.stat-tone-warning .stat-card-icon {
+  background: var(--corradi-amber-soft);
+  color: var(--corradi-amber-deep);
+}
+
+.stat-tone-info .stat-card-icon {
+  background: var(--corradi-sage-soft);
+  color: var(--corradi-sage-deep);
+}
+
+.stat-tone-danger .stat-card-icon {
+  background: var(--corradi-terracotta-soft);
+  color: var(--corradi-terracotta-deep);
+}
+
+.stat-tone-dark .stat-card-icon {
+  background: var(--corradi-cream-deep);
+  color: var(--corradi-walnut);
+}
+
+.stat-tone-secondary .stat-card-icon {
+  background: var(--corradi-cream-deep);
+  color: var(--corradi-muted);
+}
+
+.quick-link-card {
+  background: var(--corradi-white);
+  border: 1px solid var(--corradi-line);
+  border-radius: var(--corradi-radius);
+  color: var(--corradi-ink);
+  display: flex;
+  height: 100%;
+  text-decoration: none;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+
+.quick-link-card:hover {
+  background: var(--corradi-surface-2, var(--corradi-cream-deep));
+  border-color: var(--corradi-line-strong);
+  color: var(--corradi-ink);
+}
+
+.quick-link-icon {
+  align-items: center;
+  border-radius: var(--corradi-radius-sm);
+  display: inline-flex;
+  flex: none;
+  height: 2.6rem;
+  justify-content: center;
+  width: 2.6rem;
+}
+
+.quick-link-icon i {
+  color: currentColor !important;
+  font-size: 1.15rem;
+}
+
+.quick-link-icon.bg-primary,
+.quick-link-icon.bg-success {
+  background: var(--corradi-olive-soft) !important;
+  color: var(--corradi-olive-deep) !important;
+}
+
+.quick-link-icon.bg-warning {
+  background: var(--corradi-amber-soft) !important;
+  color: var(--corradi-amber-deep) !important;
+}
+
+.quick-link-icon.bg-info {
+  background: var(--corradi-sage-soft) !important;
+  color: var(--corradi-sage-deep) !important;
+}
+
+.quick-link-icon.bg-danger {
+  background: var(--corradi-terracotta-soft) !important;
+  color: var(--corradi-terracotta-deep) !important;
+}
+
+.quick-link-icon.bg-dark,
+.quick-link-icon.bg-secondary {
+  background: var(--corradi-cream-deep) !important;
+  color: var(--corradi-walnut) !important;
+}
+
+.section-label {
+  color: var(--corradi-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  margin-bottom: 0.75rem;
+  text-transform: uppercase;
+}
+
+/* ------------------------------------------------------------------ */
+/* 11. Shell y navegación del panel                                    */
+/* ------------------------------------------------------------------ */
+
 .admin-shell {
+  background: var(--corradi-cream);
   min-height: 100vh;
 }
 
 .admin-sidebar {
-  width: 260px;
-  min-width: 260px;
-  background-color: #1f2937;
-  color: #e5e7eb;
+  background: var(--corradi-sidebar);
+  color: var(--corradi-sidebar-text);
+  min-width: 264px;
+  width: 264px;
+}
+
+.admin-sidebar .sidebar-brand {
+  margin-bottom: 1.4rem;
+  padding: 0.15rem 0.35rem;
+}
+
+.admin-sidebar .brand {
+  color: #f6efe4;
+}
+
+.admin-sidebar .brand:hover {
+  color: #f6efe4;
+}
+
+.admin-sidebar .brand-kicker {
+  color: #dfa98f;
+}
+
+.admin-sidebar .brand-mark {
+  background: var(--corradi-olive);
+  color: var(--corradi-on-olive);
+}
+
+.admin-sidebar .nav {
+  gap: 0.15rem !important;
 }
 
 .admin-sidebar .nav-link {
-  color: #cbd5e1;
-  border-radius: 0.375rem;
-  padding: 0.5rem 0.75rem;
-}
-
-.admin-sidebar .nav-link:hover,
-.admin-sidebar .nav-link.active {
-  background-color: #374151;
-  color: #ffffff;
+  align-items: center;
+  border-radius: var(--corradi-radius-sm);
+  color: var(--corradi-sidebar-muted);
+  display: flex;
+  font-size: 0.875rem;
+  font-weight: 500;
+  gap: 0.55rem;
+  padding: 0.52rem 0.68rem;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
 }
 
 .admin-sidebar .nav-link i {
-  width: 1.25rem;
+  font-size: 0.95rem;
+  opacity: 0.85;
+  width: 1.15rem;
 }
 
-@media (max-width: 767.98px) {
+.admin-sidebar .nav-link:hover {
+  background: rgba(252, 250, 245, 0.07);
+  color: var(--corradi-sidebar-text);
+}
+
+.admin-sidebar .nav-link.active {
+  background: var(--corradi-sidebar-active);
+  color: #fbf8ef;
+}
+
+[data-bs-theme="dark"] .admin-sidebar .nav-link.active {
+  color: var(--corradi-on-olive);
+}
+
+.admin-sidebar .sidebar-footer {
+  border-top: 1px solid rgba(252, 250, 245, 0.1);
+  color: var(--corradi-sidebar-muted);
+  font-size: 0.72rem;
+  margin-top: auto;
+  padding-top: 0.9rem;
+}
+
+.admin-content {
+  min-width: 0;
+}
+
+.admin-header {
+  align-items: center;
+  background: var(--corradi-white);
+  border-bottom: 1px solid var(--corradi-line);
+  display: flex;
+  gap: 0.75rem;
+  min-height: 3.8rem;
+  padding: 0.45rem 1rem;
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+}
+
+.admin-main {
+  flex-grow: 1;
+  padding: 1.25rem 1rem 2.5rem;
+}
+
+@media (min-width: 992px) {
+  .admin-main {
+    padding: 1.5rem 2rem 3rem;
+  }
+}
+
+.admin-user {
+  color: var(--corradi-muted);
+  font-size: 0.8rem;
+}
+
+.admin-user i {
+  color: var(--corradi-terracotta);
+}
+
+@media (max-width: 991.98px) {
   .admin-sidebar {
-    position: fixed;
-    z-index: 1040;
-    top: 0;
     bottom: 0;
     left: 0;
+    position: fixed;
+    top: 0;
     transform: translateX(-100%);
-    transition: transform 0.2s ease-in-out;
+    transition: transform 200ms ease-in-out;
+    z-index: 1040;
   }
 
   .admin-sidebar.open {
@@ -57,41 +1460,721 @@ body {
   }
 }
 
-.admin-content {
-  min-width: 0;
+/* ------------------------------------------------------------------ */
+/* 12. Formularios                                                     */
+/* ------------------------------------------------------------------ */
+
+.form-label {
+  color: var(--corradi-heading);
+  font-size: 0.84rem;
+  font-weight: 600;
+  margin-bottom: 0.35rem;
 }
 
-/* Ajustes de tablas dentro del panel */
+.form-control,
+.form-select,
+.input-group-text {
+  background-color: var(--corradi-white);
+  border-color: var(--corradi-line-strong);
+  color: var(--corradi-ink);
+}
+
+.form-control,
+.form-select {
+  min-height: 2.5rem;
+}
+
+.form-control::placeholder {
+  color: var(--corradi-muted);
+  opacity: 0.72;
+}
+
+.form-control:focus,
+.form-select:focus {
+  background-color: var(--corradi-white);
+  border-color: var(--corradi-olive);
+  box-shadow: 0 0 0 0.2rem var(--corradi-focus);
+  color: var(--corradi-ink);
+}
+
+.form-select {
+  color: var(--corradi-ink);
+}
+
+.input-group-text {
+  color: var(--corradi-muted);
+}
+
+.form-text {
+  color: var(--corradi-muted);
+  font-size: 0.78rem;
+}
+
+.form-check-input {
+  background-color: var(--corradi-white);
+  border-color: var(--corradi-line-strong);
+}
+
+.form-check-input:checked {
+  background-color: var(--corradi-olive);
+  border-color: var(--corradi-olive);
+}
+
+.form-check-input:focus {
+  border-color: var(--corradi-olive);
+  box-shadow: 0 0 0 0.2rem var(--corradi-focus);
+}
+
+.form-check-label {
+  color: var(--corradi-ink);
+  font-size: 0.88rem;
+}
+
+.form-switch .form-check-input {
+  width: 2.2rem;
+}
+
+.invalid-feedback {
+  color: var(--corradi-danger);
+  font-size: 0.78rem;
+}
+
+.is-invalid {
+  border-color: var(--corradi-danger) !important;
+}
+
+.is-invalid:focus {
+  border-color: var(--corradi-danger) !important;
+  box-shadow: 0 0 0 0.2rem rgba(169, 79, 56, 0.2) !important;
+}
+
+/* ------------------------------------------------------------------ */
+/* 13. Tablas                                                          */
+/* ------------------------------------------------------------------ */
+
+.table {
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--corradi-ink);
+  --bs-table-border-color: var(--corradi-line);
+  --bs-table-hover-bg: var(--corradi-hover);
+  --bs-table-hover-color: var(--corradi-ink);
+  font-size: 0.89rem;
+  margin-bottom: 0;
+}
+
 .table > :not(caption) > * > * {
-  padding: 0.75rem 1rem;
+  border-bottom-color: var(--corradi-line);
+  padding: 0.68rem 0.85rem;
 }
 
-/*
- * Encabezado clickeable de las secciones públicas (Catálogo y Showroom).
- * Mantiene la tipografía de Bootstrap y agrega una señal sutil de que el
- * bloque completo navega al Dashboard.
- */
-.dashboard-banner {
-  border: 1px solid var(--bs-border-color-translucent);
-  background-color: #ffffff;
+.table > thead {
+  vertical-align: middle;
+}
+
+.table thead th {
+  background: var(--corradi-cream-deep);
+  border-bottom: 1px solid var(--corradi-line);
+  color: var(--corradi-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.table-hover > tbody > tr:hover > * {
+  background: var(--corradi-hover);
+  color: var(--corradi-ink);
+}
+
+.table-light {
+  --bs-table-bg: var(--corradi-cream-deep);
+  --bs-table-color: var(--corradi-muted);
+  --bs-table-border-color: var(--corradi-line);
+}
+
+.table-responsive {
+  border-radius: 0;
+}
+
+.admin-main .table {
+  font-size: 0.86rem;
+}
+
+.admin-main .table > :not(caption) > * > * {
+  padding: 0.6rem 0.8rem;
+}
+
+/* ------------------------------------------------------------------ */
+/* 14. Badges, alertas y estados                                       */
+/* ------------------------------------------------------------------ */
+
+.badge {
+  border-radius: var(--corradi-radius-xs);
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.015em;
+  padding: 0.34em 0.5em;
+}
+
+.text-bg-success {
+  background-color: var(--corradi-olive) !important;
+  color: var(--corradi-on-olive) !important;
+}
+
+.text-bg-primary {
+  background-color: var(--corradi-olive) !important;
+  color: var(--corradi-on-olive) !important;
+}
+
+.text-bg-danger {
+  background-color: var(--corradi-danger) !important;
+  color: var(--corradi-on-solid) !important;
+}
+
+.text-bg-warning {
+  background-color: var(--corradi-amber) !important;
+  color: var(--corradi-on-solid) !important;
+}
+
+.text-bg-info {
+  background-color: var(--corradi-sage) !important;
+  color: var(--corradi-on-solid) !important;
+}
+
+.text-bg-secondary {
+  background-color: var(--corradi-muted) !important;
+  color: var(--corradi-on-solid) !important;
+}
+
+.text-bg-dark {
+  background-color: var(--corradi-heading) !important;
+  color: var(--corradi-white) !important;
+}
+
+.text-bg-light {
+  background-color: var(--corradi-cream-deep) !important;
+  color: var(--corradi-ink) !important;
+}
+
+.notification-count {
+  background: var(--corradi-terracotta);
+  border: 2px solid var(--corradi-white);
+  color: var(--corradi-on-solid);
+}
+
+.alert {
+  --bs-alert-border-radius: var(--corradi-radius);
+  border: 1px solid transparent;
+  font-size: 0.9rem;
+}
+
+.alert-success {
+  --bs-alert-bg: var(--corradi-olive-soft);
+  --bs-alert-border-color: transparent;
+  --bs-alert-color: var(--corradi-olive-deep);
+}
+
+.alert-danger {
+  --bs-alert-bg: var(--corradi-danger-soft);
+  --bs-alert-border-color: transparent;
+  --bs-alert-color: var(--corradi-danger-deep);
+}
+
+.alert-warning {
+  --bs-alert-bg: var(--corradi-amber-soft);
+  --bs-alert-border-color: transparent;
+  --bs-alert-color: var(--corradi-amber-deep);
+}
+
+.alert-info {
+  --bs-alert-bg: var(--corradi-sage-soft);
+  --bs-alert-border-color: transparent;
+  --bs-alert-color: var(--corradi-sage-deep);
+}
+
+.alert-secondary {
+  --bs-alert-bg: var(--corradi-cream-deep);
+  --bs-alert-border-color: transparent;
+  --bs-alert-color: var(--corradi-ink);
+}
+
+/* ------------------------------------------------------------------ */
+/* 15. Modales, menús, offcanvas y listas                              */
+/* ------------------------------------------------------------------ */
+
+.modal-backdrop.show {
+  opacity: 0.55;
+}
+
+.modal-content {
+  background: var(--corradi-white);
+  border: 1px solid var(--corradi-line);
+  border-radius: var(--corradi-radius-lg);
+  box-shadow: var(--corradi-shadow);
+}
+
+.modal-header,
+.modal-footer {
+  border-color: var(--corradi-line);
+  padding: 1rem 1.25rem;
+}
+
+.modal-title {
+  font-family: var(--font-manrope), var(--font-inter), sans-serif;
+  font-size: 1.08rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.modal-body {
+  padding: 1.25rem;
+}
+
+.dropdown-menu {
+  --bs-dropdown-bg: var(--corradi-white);
+  --bs-dropdown-border-color: var(--corradi-line);
+  --bs-dropdown-border-radius: var(--corradi-radius);
+  --bs-dropdown-color: var(--corradi-ink);
+  --bs-dropdown-link-color: var(--corradi-ink);
+  --bs-dropdown-link-hover-bg: var(--corradi-hover);
+  --bs-dropdown-link-hover-color: var(--corradi-heading);
+  --bs-dropdown-link-active-bg: var(--corradi-olive);
+  --bs-dropdown-link-active-color: var(--corradi-on-olive);
+  box-shadow: var(--corradi-shadow);
+  padding: 0.35rem;
+}
+
+.dropdown-item {
+  border-radius: var(--corradi-radius-xs);
+  font-size: 0.86rem;
+  padding: 0.45rem 0.6rem;
+}
+
+.dropdown-header {
+  color: var(--corradi-muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.offcanvas {
+  --bs-offcanvas-bg: var(--corradi-white);
+  --bs-offcanvas-color: var(--corradi-ink);
+  --bs-offcanvas-border-color: var(--corradi-line);
+  --bs-offcanvas-width: min(26rem, 92vw);
+}
+
+.offcanvas-header {
+  border-bottom: 1px solid var(--corradi-line);
+  padding: 1rem 1.15rem;
+}
+
+.offcanvas-title {
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.offcanvas-body {
+  padding: 1.15rem;
+}
+
+.list-group {
+  --bs-list-group-bg: transparent;
+  --bs-list-group-color: var(--corradi-ink);
+  --bs-list-group-border-color: var(--corradi-line);
+  --bs-list-group-action-hover-bg: var(--corradi-hover);
+  --bs-list-group-action-hover-color: var(--corradi-heading);
+  --bs-list-group-action-active-bg: var(--corradi-cream-deep);
+  --bs-list-group-action-active-color: var(--corradi-heading);
+}
+
+.list-group-item {
+  background: transparent;
+  color: var(--corradi-ink);
+}
+
+.list-group-item-action:hover {
+  background: var(--corradi-hover);
+  color: var(--corradi-heading);
+}
+
+/* ------------------------------------------------------------------ */
+/* 16. Paginación y migas de pan                                       */
+/* ------------------------------------------------------------------ */
+
+.pagination {
+  --bs-pagination-bg: var(--corradi-white);
+  --bs-pagination-color: var(--corradi-ink);
+  --bs-pagination-border-color: var(--corradi-line);
+  --bs-pagination-hover-bg: var(--corradi-cream-deep);
+  --bs-pagination-hover-color: var(--corradi-heading);
+  --bs-pagination-hover-border-color: var(--corradi-line-strong);
+  --bs-pagination-active-bg: var(--corradi-olive);
+  --bs-pagination-active-border-color: var(--corradi-olive);
+  --bs-pagination-active-color: var(--corradi-on-olive);
+  --bs-pagination-disabled-bg: var(--corradi-white);
+  --bs-pagination-disabled-color: var(--corradi-muted);
+  --bs-pagination-disabled-border-color: var(--corradi-line);
+  gap: 0.15rem;
+}
+
+.page-link {
+  border-radius: var(--corradi-radius-xs) !important;
+  font-size: 0.8rem;
+}
+
+.breadcrumb {
+  --bs-breadcrumb-divider-color: var(--corradi-muted);
+  font-size: 0.78rem;
+}
+
+.breadcrumb-item a {
+  color: var(--corradi-muted);
+  text-decoration: none;
+}
+
+.breadcrumb-item a:hover {
+  color: var(--corradi-heading);
+}
+
+.breadcrumb-item.active {
+  color: var(--corradi-ink);
+}
+
+/* ------------------------------------------------------------------ */
+/* 17. Selector de tema                                                */
+/* ------------------------------------------------------------------ */
+
+.theme-toggle {
+  align-items: center;
+  background: var(--corradi-white);
+  border: 1px solid var(--corradi-line-strong);
+  border-radius: 50%;
+  color: var(--corradi-walnut);
+  display: inline-flex;
+  flex: none;
+  height: 2.35rem;
+  justify-content: center;
+  padding: 0;
   transition:
-    background-color 0.15s ease-in-out,
-    border-color 0.15s ease-in-out,
-    box-shadow 0.15s ease-in-out;
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+  width: 2.35rem;
 }
 
-.dashboard-banner:hover,
-.dashboard-banner:focus-visible {
-  background-color: var(--bs-tertiary-bg);
-  border-color: var(--bs-secondary-border-subtle);
-  box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+.theme-toggle:hover {
+  background: var(--corradi-cream-deep);
+  border-color: var(--corradi-olive);
+  color: var(--corradi-olive);
 }
 
-.dashboard-banner:hover h1 {
-  color: var(--bs-primary);
+.theme-toggle i {
+  font-size: 0.95rem;
 }
 
-.dashboard-banner:focus-visible {
-  outline: 3px solid rgba(13, 110, 253, 0.35);
-  outline-offset: 2px;
+[data-bs-theme="light"] .theme-icon-sun {
+  display: none;
+}
+
+[data-bs-theme="dark"] .theme-icon-moon {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* 18. Acceso (login y registro)                                       */
+/* ------------------------------------------------------------------ */
+
+.auth-shell {
+  align-items: center;
+  background: var(--corradi-cream);
+  display: flex;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 2rem 1rem;
+  position: relative;
+}
+
+.auth-theme {
+  position: fixed;
+  right: 1.25rem;
+  top: 1.25rem;
+  z-index: 10;
+}
+
+.auth-card {
+  background: var(--corradi-white);
+  border: 1px solid var(--corradi-line);
+  border-radius: var(--corradi-radius-xl);
+  box-shadow: var(--corradi-shadow);
+  max-width: 28rem;
+  padding: clamp(1.4rem, 4vw, 2.1rem);
+  width: 100%;
+}
+
+.auth-brand {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 1.6rem;
+}
+
+.auth-title {
+  font-size: 1.55rem;
+  margin-bottom: 0.3rem;
+  text-align: center;
+}
+
+.auth-subtitle {
+  color: var(--corradi-muted);
+  font-size: 0.85rem;
+  margin-bottom: 1.3rem;
+  text-align: center;
+}
+
+.auth-footer {
+  color: var(--corradi-muted);
+  font-size: 0.8rem;
+  margin-top: 1.1rem;
+  text-align: center;
+}
+
+.auth-separator {
+  align-items: center;
+  color: var(--corradi-muted);
+  display: flex;
+  font-size: 0.78rem;
+  gap: 0.65rem;
+  margin: 1rem 0;
+}
+
+.auth-separator hr {
+  border-color: var(--corradi-line);
+  flex-grow: 1;
+  margin: 0;
+  opacity: 1;
+}
+
+/* ------------------------------------------------------------------ */
+/* 19. Detalles de shell                                               */
+/* ------------------------------------------------------------------ */
+
+.portal-shell {
+  background: var(--corradi-cream);
+}
+
+.portal-nav {
+  backdrop-filter: blur(10px);
+  background: var(--corradi-header-bg);
+  border-bottom: 1px solid var(--corradi-line);
+  position: sticky;
+  top: 0;
+  z-index: 1030;
+}
+
+.portal-nav-row {
+  align-items: center;
+  display: flex;
+  gap: 1rem;
+  min-height: 4.5rem;
+}
+
+.portal-nav-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+}
+
+.portal-nav-links .nav-link {
+  align-items: center;
+  border-radius: var(--corradi-radius-sm);
+  color: var(--corradi-muted);
+  display: inline-flex;
+  font-size: 0.84rem;
+  font-weight: 550;
+  gap: 0.35rem;
+  padding: 0.45rem 0.6rem;
+}
+
+.portal-nav-links .nav-link:hover,
+.portal-nav-links .nav-link.active {
+  background: var(--corradi-cream-deep);
+  color: var(--corradi-heading);
+}
+
+.portal-actions {
+  align-items: center;
+  display: flex;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+@media (max-width: 991.98px) {
+  .portal-nav-links {
+    border-top: 1px solid var(--corradi-line);
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    width: 100%;
+  }
+
+  .portal-nav-row {
+    flex-wrap: wrap;
+    padding-bottom: 0.6rem;
+    padding-top: 0.6rem;
+  }
+}
+
+.empty-state {
+  color: var(--corradi-muted);
+  padding: 3.5rem 1rem;
+  text-align: center;
+}
+
+.empty-state i {
+  color: var(--corradi-line-strong);
+  font-size: 2.4rem;
+}
+
+.empty-state h6 {
+  color: var(--corradi-heading);
+  margin-top: 0.85rem;
+}
+
+.empty-state p {
+  font-size: 0.85rem;
+  margin-bottom: 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* 20. Utilidades y ajustes de modo nocturno                           */
+/* ------------------------------------------------------------------ */
+
+.bg-white {
+  background-color: var(--corradi-white) !important;
+}
+
+.bg-light {
+  background-color: var(--corradi-cream) !important;
+}
+
+.text-dark {
+  color: var(--corradi-ink) !important;
+}
+
+.text-body {
+  color: var(--corradi-ink) !important;
+}
+
+.text-body-secondary {
+  color: var(--corradi-muted) !important;
+}
+
+.border,
+.border-top,
+.border-bottom,
+.border-start,
+.border-end {
+  border-color: var(--corradi-line) !important;
+}
+
+[data-bs-theme="dark"] .navbar-toggler-icon {
+  filter: invert(1) grayscale(1) brightness(1.8);
+}
+
+/* Bootstrap oculta el borde de algunos inputs en oscuro; se refuerza. */
+[data-bs-theme="dark"] .form-control,
+[data-bs-theme="dark"] .form-select,
+[data-bs-theme="dark"] .input-group-text {
+  background-color: var(--corradi-cream-deep);
+  color: var(--corradi-ink);
+}
+
+[data-bs-theme="dark"] .form-control:focus,
+[data-bs-theme="dark"] .form-select:focus {
+  background-color: var(--corradi-cream-deep);
+  color: var(--corradi-ink);
+}
+
+[data-bs-theme="dark"] .table thead th {
+  background: #24211c;
+}
+
+[data-bs-theme="dark"] .btn-close {
+  filter: invert(1) grayscale(1) brightness(1.7);
+}
+
+/* ------------------------------------------------------------------ */
+/* 21. Responsive                                                      */
+/* ------------------------------------------------------------------ */
+
+@media (max-width: 575.98px) {
+  .site-header-row {
+    flex-wrap: wrap;
+    padding-bottom: 0.55rem;
+    padding-top: 0.55rem;
+  }
+
+  .site-nav {
+    border-top: 1px solid var(--corradi-line);
+    gap: 1.35rem;
+    margin-left: 0;
+    order: 3;
+    padding-top: 0.55rem;
+    width: 100%;
+  }
+
+  .site-actions {
+    gap: 0.4rem;
+  }
+
+  .site-actions .btn span {
+    display: none;
+  }
+
+  .filter-search {
+    width: 100%;
+  }
+
+  .filter-select {
+    flex: 1 1 8rem;
+    width: auto;
+  }
+
+  .catalog-filters {
+    width: 100%;
+  }
+
+  .spec-row {
+    gap: 0.25rem;
+    grid-template-columns: 1fr;
+  }
+
+  .portal-actions .admin-user {
+    display: none;
+  }
+}
+
+@media (max-width: 991.98px) {
+  .public-page-head h1 {
+    max-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

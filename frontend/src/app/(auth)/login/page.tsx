@@ -10,6 +10,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/features/auth/auth-provider';
+import { Brand } from '@/components/brand/brand';
+import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { AppAlert } from '@/components/ui/app-alert';
 import { AppButton } from '@/components/ui/app-button';
 import { AppInput } from '@/components/ui/form-fields';
@@ -139,23 +141,30 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-vh-100 d-flex align-items-center justify-content-center p-3">
-      <div className="w-100" style={{ maxWidth: '26rem' }}>
-        <div className="text-center mb-4">
-          <i className="bi bi-hammer fs-1 text-primary" aria-hidden="true" />
-          <h1 className="h4 mt-2 mb-1">Sistema de Gestión</h1>
-          <p className="text-muted small mb-2">Carpintería · ingreso al panel</p>
+    <div className="auth-shell">
+      <div className="auth-theme">
+        <ThemeToggle />
+      </div>
+
+      <div className="auth-card">
+        <div className="auth-brand">
+          <Brand href="/catalogo" />
+        </div>
+
+        <h1 className="auth-title">Ingresá a tu cuenta</h1>
+        <p className="auth-subtitle">
+          Mueblería Corradi · gestión, catálogo y portal del cliente
+        </p>
+        <div className="d-flex justify-content-center mb-3">
           <ApiStatusBadge />
         </div>
 
-        <div className="card shadow-sm">
-          <div className="card-body p-4">
-            {!configured ? (
-              <AppAlert variant="warning" title="Firebase sin configurar">
-                Completá las claves <code>NEXT_PUBLIC_FIREBASE_*</code> en{' '}
-                <code>frontend/.env.local</code> para habilitar el ingreso.
-              </AppAlert>
-            ) : null}
+        {!configured ? (
+          <AppAlert variant="warning" title="Firebase sin configurar">
+            Completá las claves <code>NEXT_PUBLIC_FIREBASE_*</code> en{' '}
+            <code>frontend/.env.local</code> para habilitar el ingreso.
+          </AppAlert>
+        ) : null}
 
             {profileError ? (
               <AppAlert variant="warning" title="Aviso">
@@ -270,10 +279,8 @@ export default function LoginPage() {
                 </Link>
               </div>
             ) : null}
-          </div>
-        </div>
 
-        <p className="text-center small text-muted mt-3 mb-0">
+        <p className="auth-footer">
           ¿Problemas para ingresar? Contactá al administrador del sistema.
         </p>
       </div>

@@ -11,6 +11,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/features/auth/auth-provider';
+import { Brand } from '@/components/brand/brand';
+import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { AppAlert } from '@/components/ui/app-alert';
 import { AppButton } from '@/components/ui/app-button';
 import { AppInput } from '@/components/ui/form-fields';
@@ -138,23 +140,30 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="min-vh-100 d-flex align-items-center justify-content-center p-3">
-      <div className="w-100" style={{ maxWidth: '26rem' }}>
-        <div className="text-center mb-4">
-          <i className="bi bi-person-plus fs-1 text-primary" aria-hidden="true" />
-          <h1 className="h4 mt-2 mb-1">Crear cuenta</h1>
-          <p className="text-muted small mb-2">Sistema de Gestión · registro de cliente</p>
+    <div className="auth-shell">
+      <div className="auth-theme">
+        <ThemeToggle />
+      </div>
+
+      <div className="auth-card">
+        <div className="auth-brand">
+          <Brand href="/catalogo" />
+        </div>
+
+        <h1 className="auth-title">Creá tu cuenta</h1>
+        <p className="auth-subtitle">
+          Mueblería Corradi · registro de cliente
+        </p>
+        <div className="d-flex justify-content-center mb-3">
           <ApiStatusBadge />
         </div>
 
-        <div className="card shadow-sm">
-          <div className="card-body p-4">
-            {!configured ? (
-              <AppAlert variant="warning" title="Firebase sin configurar">
-                Completá las claves <code>NEXT_PUBLIC_FIREBASE_*</code> en{' '}
-                <code>frontend/.env.local</code> para habilitar el registro.
-              </AppAlert>
-            ) : null}
+        {!configured ? (
+          <AppAlert variant="warning" title="Firebase sin configurar">
+            Completá las claves <code>NEXT_PUBLIC_FIREBASE_*</code> en{' '}
+            <code>frontend/.env.local</code> para habilitar el registro.
+          </AppAlert>
+        ) : null}
 
             {profileError ? (
               <AppAlert variant="warning" title="Aviso">
@@ -259,10 +268,8 @@ export default function RegisterPage() {
                 ¿Ya tenés cuenta? Ingresá
               </Link>
             </div>
-          </div>
-        </div>
 
-        <p className="text-center small text-muted mt-3 mb-0">
+        <p className="auth-footer">
           ¿Problemas para registrarte? Contactá al administrador del sistema.
         </p>
       </div>

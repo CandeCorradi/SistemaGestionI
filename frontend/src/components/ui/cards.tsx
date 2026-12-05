@@ -1,29 +1,35 @@
-'use client';
+"use client";
 
-import type { ReactNode } from 'react';
+import type { ReactNode } from "react";
 
 interface StatCardProps {
   title: string;
   value: ReactNode;
   icon: string;
-  /** Color de Bootstrap para el icono (bg-primary, bg-success...). */
+  /** Tono de Bootstrap o de la paleta (bg-primary, bg-warning...). */
   tone?: string;
   footer?: ReactNode;
 }
 
-/** Tarjeta resumen para dashboard (roadmap §17). */
-export function StatCard({ title, value, icon, tone = 'bg-primary', footer }: StatCardProps) {
+/**
+ * Tarjeta resumen para dashboard y portal (roadmap §17). El tono se
+ * traduce a un fondo suave de la paleta: los indicadores acompañan sin
+ * competir con los datos.
+ */
+export function StatCard({ title, value, icon, tone = "bg-primary", footer }: StatCardProps) {
+  const toneName = tone.replace(/^bg-/, "").split(/\s+/)[0] || "primary";
+
   return (
-    <div className="card h-100 shadow-sm">
-      <div className="card-body d-flex align-items-start">
-        <div className={`rounded p-3 me-3 ${tone}`}>
-          <i className={`bi ${icon} fs-4 text-white`} aria-hidden="true" />
+    <div className={`card stat-card stat-tone-${toneName} h-100`}>
+      <div className="card-body">
+        <div className="stat-card-top">
+          <span className="stat-card-title">{title}</span>
+          <span className="stat-card-icon" aria-hidden="true">
+            <i className={`bi ${icon}`} />
+          </span>
         </div>
-        <div className="flex-grow-1">
-          <div className="text-body-secondary small text-uppercase fw-semibold">{title}</div>
-          <div className="fs-4 fw-bold">{value}</div>
-          {footer ? <div className="small text-muted mt-1">{footer}</div> : null}
-        </div>
+        <div className="stat-card-value">{value}</div>
+        {footer ? <div className="stat-card-footer">{footer}</div> : null}
       </div>
     </div>
   );
@@ -38,10 +44,10 @@ interface PanelCardProps {
 /** Panel genérico con encabezado (contenedores de listados). */
 export function PanelCard({ title, actions, children }: PanelCardProps) {
   return (
-    <div className="card shadow-sm">
-      <div className="card-header bg-white d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <div className="card panel-card shadow-sm">
+      <div className="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
         <h5 className="mb-0">{title}</h5>
-        {actions ? <div className="d-flex gap-2">{actions}</div> : null}
+        {actions ? <div className="d-flex flex-wrap gap-2">{actions}</div> : null}
       </div>
       <div className="card-body p-0">{children}</div>
     </div>

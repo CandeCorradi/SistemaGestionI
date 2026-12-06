@@ -383,6 +383,13 @@ out/
 next-env.d.ts
 
 # -------------------------------
+# Backups locales (nunca versionar)
+# -------------------------------
+*.dump
+*.dump.sha256
+*.backup
+
+# -------------------------------
 # Graphify knowledge graph cache
 # -------------------------------
 graphify-out/

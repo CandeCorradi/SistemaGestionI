@@ -89,6 +89,29 @@ Los hashes deben coincidir.
 
 ---
 
+### 3.4 Verificación read-only de Fase 3 en producción
+
+El script también puede ejecutar la verificación de solo lectura sobre la base
+de producción:
+
+```powershell
+.\scripts\backup-restore-postgres.ps1 `
+  -Action Verify `
+  -ConnectionStringFile "$env:USERPROFILE\.sg\prod.txt"
+```
+
+Ejecuta `scripts/verify-phase3.sql` y muestra:
+
+- fila de la migración `20261203224912_AddComprasYPagosProveedores`;
+- permisos 42-50 (esperado: 9);
+- asignaciones rol-permiso (esperado: 27);
+- secuencia `CompraNumeroSeq`;
+- tablas `Compras`, `CompraDetalles`, `CompraHistoriales`, `PagosProveedor`.
+
+No escribe nada.
+
+---
+
 ## 4. Restore de PostgreSQL
 
 ### 4.1 Regla de oro

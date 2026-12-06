@@ -57,7 +57,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('Backup', 'Restore')]
+    [ValidateSet('Backup', 'Restore', 'Verify')]
     [string]$Action,
 
     [string]$ConnectionString,
@@ -167,6 +167,21 @@ function Find-PgBinary([string]$name) {
 
 $cs = Resolve-ConnectionString
 $target = Set-PgEnvironment $cs
+
+if ($Action -eq 'Verify') {
+    $psql = Find-PgBinary 'psql'
+    $sql = Join-Path $PSScriptRoot 'verify-phase3.sql'
+    if (-not (Test-Path -LiteralPath $sql)) {
+        throw "No se encontró el SQL de verificación: $sql"
+    }
+
+    & $psql -v ON_ERROR_STOP=1 -f $sql
+    if ($LASTEXITCODE -ne 0) { throw "psql falló con código $LASTEXITCODE." }
+
+    Write-Output "VERIFY OK"
+    Write-Output "Host:    $($target.Host):$($target.Port) / $($target.Database)"
+    exit 0
+}
 
 if ($Action -eq 'Backup') {
     $pgDump = Find-PgBinary 'pg_dump'

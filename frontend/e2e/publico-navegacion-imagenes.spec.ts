@@ -18,6 +18,7 @@ import { expect, test, type Page } from '@playwright/test';
 const STORAGE_BASE =
   'https://qwhjpddlvfyzhmzpiwbm.supabase.co/storage/v1/object/public/productos/productos/1';
 const IMAGE_OK = `${STORAGE_BASE}/imagen-ok.png`;
+const IMAGE_OK_2 = `${STORAGE_BASE}/imagen-ok-2.png`;
 const IMAGE_BROKEN = `${STORAGE_BASE}/imagen-rota.png`;
 
 /** PNG 1x1 transparente para no depender de la red en la carga válida. */
@@ -38,6 +39,9 @@ function paged<T>(items: T[]) {
 
 async function mockStorageImages(page: Page): Promise<void> {
   await page.route(IMAGE_OK, (route) =>
+    route.fulfill({ status: 200, contentType: 'image/png', body: PNG_1X1 })
+  );
+  await page.route(IMAGE_OK_2, (route) =>
     route.fulfill({ status: 200, contentType: 'image/png', body: PNG_1X1 })
   );
   await page.route(IMAGE_BROKEN, (route) =>
@@ -94,6 +98,45 @@ const SHOWROOM_ITEMS = [
     imagenUrl: null,
   },
 ];
+
+const CATALOGO_DETALLE = {
+  id: 1,
+  nombre: 'Mesa de roble',
+  descripcion: 'Mesa artesanal de roble macizo.',
+  tipo: 0,
+  categoria: 'Living',
+  precio: 150000,
+  material: 'Roble',
+  acabado: 'Natural',
+  color: null,
+  dimensiones: '1800 x 900 x 750 mm',
+  esPersonalizado: false,
+  showroom: true,
+  disponible: true,
+  imagenes: [
+    { id: 1, url: IMAGE_OK, orden: 0 },
+    { id: 2, url: IMAGE_OK_2, orden: 1 },
+  ],
+};
+
+const SHOWROOM_DETALLE = {
+  id: 1,
+  nombre: 'Placard a medida',
+  tipoMueble: 'Placard',
+  clienteNombre: null,
+  fecha: '2026-03-01',
+  descripcion: 'Placard de piso a techo.',
+  medidas: '2400 x 600 x 2600 mm',
+  melamina: 'Blanco mate',
+  accesorios: 'Cajones DTC',
+  categoria: 'Dormitorio',
+  tags: ['placard', 'melamina'],
+  destacado: true,
+  imagenes: [
+    { id: 1, url: IMAGE_OK, orden: 0 },
+    { id: 2, url: IMAGE_OK_2, orden: 1 },
+  ],
+};
 
 test.describe('Catálogo público', () => {
   test.beforeEach(async ({ page }) => {
@@ -210,5 +253,54 @@ test.describe('Showroom público', () => {
 
     // La selección confirmada sigue vacía hasta completar el ingreso.
     expect(await page.evaluate(() => window.localStorage.getItem('sg-cart-v1'))).toBeNull();
+  });
+});
+
+test.describe('Visor de imágenes', () => {
+  test('catálogo: amplía, navega y cierra con Escape', async ({ page }) => {
+    await mockStorageImages(page);
+    await page.route('**/api/v1/catalog/products/1', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(CATALOGO_DETALLE),
+      })
+    );
+
+    await page.goto('/catalogo/1');
+    await page.getByRole('button', { name: 'Ampliar imagen' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Imagen ampliada' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('img')).toHaveAttribute('src', IMAGE_OK);
+    await expect(dialog.getByText('1 / 2')).toBeVisible();
+
+    await page.keyboard.press('ArrowRight');
+    await expect(dialog.locator('img')).toHaveAttribute('src', IMAGE_OK_2);
+    await expect(dialog.getByText('2 / 2')).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+  });
+
+  test('showroom: amplía y cierra con el botón', async ({ page }) => {
+    await mockStorageImages(page);
+    await page.route('**/api/v1/showroom/works/1', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(SHOWROOM_DETALLE),
+      })
+    );
+
+    await page.goto('/showroom/1');
+    await page.getByRole('button', { name: 'Ampliar imagen' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Imagen ampliada' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('img')).toHaveAttribute('src', IMAGE_OK);
+
+    await dialog.getByRole('button', { name: 'Cerrar imagen ampliada' }).click();
+    await expect(dialog).toHaveCount(0);
   });
 });

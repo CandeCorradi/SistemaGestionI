@@ -17,6 +17,7 @@ import type { ShowroomTrabajo } from "@/types/api";
 import { AppAlert } from "@/components/ui/app-alert";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { StorageImage } from "@/components/ui/storage-image";
+import { ImageLightbox } from "@/components/ui/image-lightbox";
 
 export default function ShowroomDetailPage() {
   const params = useParams<{ id: string }>();
@@ -25,6 +26,7 @@ export default function ShowroomDetailPage() {
   const [trabajo, setTrabajo] = useState<ShowroomTrabajo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [mainIndex, setMainIndex] = useState(0);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const { add } = useCartEntry();
 
   const validId = Number.isInteger(id) && id > 0;
@@ -35,6 +37,7 @@ export default function ShowroomDetailPage() {
   if (prevId !== id) {
     setPrevId(id);
     setMainIndex(0);
+    setLightboxIndex(null);
     setTrabajo(null);
     setError(null);
   }
@@ -134,23 +137,38 @@ export default function ShowroomDetailPage() {
         <div className="col-lg-7">
           <div className="detail-gallery">
             <div className="detail-main-image">
-              <StorageImage
-                src={imagenPrincipal?.url}
-                alt={
-                  imagenPrincipal
-                    ? `${trabajo.nombre} · imagen ${imagenPrincipal.orden + 1}`
-                    : trabajo.nombre
-                }
-                className="h-100 w-100 object-fit-cover"
-                style={{ height: "100%" }}
-                loading="eager"
-                fallback={
-                  <div className="image-placeholder">
-                    <i className="bi bi-image" aria-hidden="true" />
-                    <span>Sin imágenes</span>
-                  </div>
-                }
-              />
+              <button
+                type="button"
+                className="image-zoom-trigger"
+                title={imagenPrincipal ? "Ampliar imagen" : "Sin imágenes"}
+                aria-label={imagenPrincipal ? "Ampliar imagen" : "Sin imágenes"}
+                disabled={!imagenPrincipal}
+                onClick={() => setLightboxIndex(mainIndex)}
+              >
+                <StorageImage
+                  src={imagenPrincipal?.url}
+                  alt={
+                    imagenPrincipal
+                      ? `${trabajo.nombre} · imagen ${imagenPrincipal.orden + 1}`
+                      : trabajo.nombre
+                  }
+                  className="h-100 w-100 object-fit-cover"
+                  style={{ height: "100%" }}
+                  loading="eager"
+                  fallback={
+                    <div className="image-placeholder">
+                      <i className="bi bi-image" aria-hidden="true" />
+                      <span>Sin imágenes</span>
+                    </div>
+                  }
+                />
+                {imagenPrincipal ? (
+                  <span className="image-zoom-trigger__hint">
+                    <i className="bi bi-arrows-fullscreen" aria-hidden="true" />
+                    Ampliar
+                  </span>
+                ) : null}
+              </button>
             </div>
           </div>
 
@@ -269,6 +287,19 @@ export default function ShowroomDetailPage() {
           </div>
         </div>
       </div>
+
+      {lightboxIndex !== null ? (
+        <ImageLightbox
+          open
+          images={imagenes.map((imagen) => ({
+            id: imagen.id,
+            url: imagen.url,
+            alt: `${trabajo.nombre} · imagen ${imagen.orden + 1}`,
+          }))}
+          initialIndex={lightboxIndex}
+          onClose={() => setLightboxIndex(null)}
+        />
+      ) : null}
     </>
   );
 }

@@ -27,6 +27,7 @@ import { AppButton } from '@/components/ui/app-button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { StorageImage } from '@/components/ui/storage-image';
+import { ImageLightbox } from '@/components/ui/image-lightbox';
 
 interface ProductImagesModalProps {
   open: boolean;
@@ -70,8 +71,14 @@ export function ProductImagesModal({
   const [confirmTarget, setConfirmTarget] = useState<ProductoImagen | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [mutating, setMutating] = useState(false);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   const busy = uploading || deleting || mutating;
+
+  function handleClose() {
+    setLightboxIndex(null);
+    onClose();
+  }
 
   useEffect(() => {
     if (!open) {
@@ -264,10 +271,11 @@ export function ProductImagesModal({
       <Modal
         open={open}
         title={`Imágenes · ${producto.nombre}`}
-        onClose={onClose}
+        onClose={handleClose}
+        closeOnEscape={lightboxIndex === null}
         size="modal-lg"
         footer={
-          <AppButton variant="secondary" onClick={onClose} disabled={busy}>
+          <AppButton variant="secondary" onClick={handleClose} disabled={busy}>
             Cerrar
           </AppButton>
         }
@@ -311,20 +319,32 @@ export function ProductImagesModal({
             {imagenes.map((imagen, index) => (
               <div className="col-6 col-md-4" key={imagen.id}>
                 <div className="card h-100 border">
-                  <StorageImage
-                    src={imagen.url}
-                    alt={`${producto.nombre} · imagen ${index + 1}`}
-                    className="card-img-top object-fit-cover"
-                    style={{ height: '10rem' }}
-                    fallback={
-                      <div
-                        className="d-flex align-items-center justify-content-center bg-light text-muted"
-                        style={{ height: '10rem' }}
-                      >
-                        <i className="bi bi-image fs-2" aria-hidden="true" />
-                      </div>
-                    }
-                  />
+                  <button
+                    type="button"
+                    className="image-zoom-trigger image-zoom-trigger--card"
+                    title="Ampliar imagen"
+                    aria-label={`Ampliar imagen ${index + 1}`}
+                    onClick={() => setLightboxIndex(index)}
+                  >
+                    <StorageImage
+                      src={imagen.url}
+                      alt={`${producto.nombre} · imagen ${index + 1}`}
+                      className="card-img-top object-fit-cover"
+                      style={{ height: '10rem' }}
+                      fallback={
+                        <div
+                          className="d-flex align-items-center justify-content-center bg-light text-muted"
+                          style={{ height: '10rem' }}
+                        >
+                          <i className="bi bi-image fs-2" aria-hidden="true" />
+                        </div>
+                      }
+                    />
+                    <span className="image-zoom-trigger__hint">
+                      <i className="bi bi-arrows-fullscreen" aria-hidden="true" />
+                      Ampliar
+                    </span>
+                  </button>
                   <div className="card-body p-2">
                     <div className="d-flex justify-content-between align-items-center mb-2">
                       <span className="small text-muted">#{index + 1}</span>
@@ -421,6 +441,19 @@ export function ProductImagesModal({
         onConfirm={() => void confirmDelete()}
         onCancel={() => setConfirmTarget(null)}
       />
+
+      {lightboxIndex !== null ? (
+        <ImageLightbox
+          open
+          images={imagenes.map((imagen, index) => ({
+            id: imagen.id,
+            url: imagen.url,
+            alt: `${producto.nombre} · imagen ${index + 1}`,
+          }))}
+          initialIndex={lightboxIndex}
+          onClose={() => setLightboxIndex(null)}
+        />
+      ) : null}
     </>
   );
 }

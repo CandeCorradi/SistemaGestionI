@@ -17,6 +17,7 @@ import { TIPO_PRODUCTO_LABELS, type CatalogoProducto } from "@/types/api";
 import { AppAlert } from "@/components/ui/app-alert";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { StorageImage } from "@/components/ui/storage-image";
+import { ImageLightbox } from "@/components/ui/image-lightbox";
 
 export default function CatalogoDetailPage() {
   const params = useParams<{ id: string }>();
@@ -25,6 +26,7 @@ export default function CatalogoDetailPage() {
   const [producto, setProducto] = useState<CatalogoProducto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [mainIndex, setMainIndex] = useState(0);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   const validId = Number.isInteger(id) && id > 0;
 
@@ -34,6 +36,7 @@ export default function CatalogoDetailPage() {
   if (prevId !== id) {
     setPrevId(id);
     setMainIndex(0);
+    setLightboxIndex(null);
     setProducto(null);
     setError(null);
   }
@@ -117,23 +120,38 @@ export default function CatalogoDetailPage() {
         <div className="col-lg-7">
           <div className="detail-gallery">
             <div className="detail-main-image">
-              <StorageImage
-                src={imagenPrincipal?.url}
-                alt={
-                  imagenPrincipal
-                    ? `${producto.nombre} · imagen ${imagenPrincipal.orden + 1}`
-                    : producto.nombre
-                }
-                className="h-100 w-100 object-fit-cover"
-                style={{ height: "100%" }}
-                loading="eager"
-                fallback={
-                  <div className="image-placeholder">
-                    <i className="bi bi-image" aria-hidden="true" />
-                    <span>Sin imágenes</span>
-                  </div>
-                }
-              />
+              <button
+                type="button"
+                className="image-zoom-trigger"
+                title={imagenPrincipal ? "Ampliar imagen" : "Sin imágenes"}
+                aria-label={imagenPrincipal ? "Ampliar imagen" : "Sin imágenes"}
+                disabled={!imagenPrincipal}
+                onClick={() => setLightboxIndex(mainIndex)}
+              >
+                <StorageImage
+                  src={imagenPrincipal?.url}
+                  alt={
+                    imagenPrincipal
+                      ? `${producto.nombre} · imagen ${imagenPrincipal.orden + 1}`
+                      : producto.nombre
+                  }
+                  className="h-100 w-100 object-fit-cover"
+                  style={{ height: "100%" }}
+                  loading="eager"
+                  fallback={
+                    <div className="image-placeholder">
+                      <i className="bi bi-image" aria-hidden="true" />
+                      <span>Sin imágenes</span>
+                    </div>
+                  }
+                />
+                {imagenPrincipal ? (
+                  <span className="image-zoom-trigger__hint">
+                    <i className="bi bi-arrows-fullscreen" aria-hidden="true" />
+                    Ampliar
+                  </span>
+                ) : null}
+              </button>
             </div>
           </div>
 
@@ -238,6 +256,19 @@ export default function CatalogoDetailPage() {
           </div>
         </div>
       </div>
+
+      {lightboxIndex !== null ? (
+        <ImageLightbox
+          open
+          images={imagenes.map((imagen) => ({
+            id: imagen.id,
+            url: imagen.url,
+            alt: `${producto.nombre} · imagen ${imagen.orden + 1}`,
+          }))}
+          initialIndex={lightboxIndex}
+          onClose={() => setLightboxIndex(null)}
+        />
+      ) : null}
     </>
   );
 }

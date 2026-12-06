@@ -9,19 +9,29 @@ interface ModalProps {
   children: ReactNode;
   footer?: ReactNode;
   size?: 'modal-lg' | 'modal-xl';
+  /** Permite desactivar el cierre con ESC cuando hay un visor encima. */
+  closeOnEscape?: boolean;
 }
 
 /**
  * Modal accesible de Bootstrap sin dependencias de JS externo: backdrop,
  * cierre con ESC y clic fuera, foco en el diálogo (roadmap §17).
  */
-export function Modal({ open, title, onClose, children, footer, size }: ModalProps) {
+export function Modal({
+  open,
+  title,
+  onClose,
+  children,
+  footer,
+  size,
+  closeOnEscape = true,
+}: ModalProps) {
   useEffect(() => {
     if (!open) {
       return;
     }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && closeOnEscape) {
         onClose();
       }
     };
@@ -31,7 +41,7 @@ export function Modal({ open, title, onClose, children, footer, size }: ModalPro
       document.removeEventListener('keydown', onKeyDown);
       document.body.classList.remove('modal-open');
     };
-  }, [open, onClose]);
+  }, [open, onClose, closeOnEscape]);
 
   if (!open) {
     return null;

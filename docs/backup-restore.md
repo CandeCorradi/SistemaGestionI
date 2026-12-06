@@ -67,7 +67,8 @@ No pegues la cadena en el chat ni la escribas en el historial de PowerShell.
 .\scripts\backup-restore-postgres.ps1 `
   -Action Backup `
   -ConnectionStringFile "$env:USERPROFILE\.sg\prod.txt" `
-  -OutputDir "$env:USERPROFILE\SistemaGestionBackups"
+  -OutputDir "$env:USERPROFILE\SistemaGestionBackups" `
+  -RetentionDays 30
 ```
 
 El script:
@@ -77,6 +78,8 @@ El script:
 - No imprime la cadena ni la contraseña.
 - Ejecuta `pg_dump --format=custom --no-owner --no-privileges`.
 - Calcula SHA-256 y lo guarda al lado del `.dump`.
+- Elimina los backups `.dump` más antiguos que `-RetentionDays` (default 30;
+  usá `0` para conservar todos).
 
 ### 3.3 Verificación mínima del backup
 
@@ -109,6 +112,54 @@ Ejecuta `scripts/verify-phase3.sql` y muestra:
 - tablas `Compras`, `CompraDetalles`, `CompraHistoriales`, `PagosProveedor`.
 
 No escribe nada.
+
+---
+
+### 3.5 Programar el backup diario (Windows Task Scheduler)
+
+1. Crear la carpeta de destino:
+
+```powershell
+New-Item -ItemType Directory -Force -Path "$env:USERPROFILE\SistemaGestionBackups" | Out-Null
+```
+
+2. Abrir **Task Scheduler** → **Create Task**.
+3. **General**:
+   - Nombre: `SistemaGestion - Backup PostgreSQL`.
+   - Marcar **Run whether user is logged on or not**.
+   - Marcar **Run with highest privileges** solo si la carpeta destino lo requiere.
+4. **Triggers** → **New**:
+   - Daily.
+   - Hora: `03:00`.
+   - Enabled.
+5. **Actions** → **New**:
+   - Action: **Start a program**.
+   - Program/script: `powershell.exe`.
+   - Add arguments:
+
+```text
+-NoProfile -ExecutionPolicy Bypass -File "C:\Users\corra\source\repos\SistemaGestionI\scripts\backup-restore-postgres.ps1" -Action Backup -ConnectionStringFile "C:\Users\corra\.sg\prod.txt" -OutputDir "C:\Users\corra\SistemaGestionBackups" -RetentionDays 30
+```
+
+   - Start in:
+
+```text
+C:\Users\corra\source\repos\SistemaGestionI
+```
+
+6. **Conditions**: desmarcar “Start the task only if the computer is on AC power” si es notebook; marcar “Wake the computer to run this task” si el equipo lo soporta.
+7. **Settings**: marcar “If the task fails, restart every 10 minutes” y limitar a 3 intentos.
+8. Guardar con la contraseña del usuario.
+9. Probar: clic derecho sobre la tarea → **Run**. Verificar que aparezca un nuevo `.dump` y su `.sha256` en la carpeta.
+
+> Importante: si la PC está apagada a las 03:00, la tarea no se ejecuta.
+> Para una rutina realmente confiable, el backup debe correr en un equipo
+> siempre encendido (servidor/NAS/Raspberry Pi) o en un cron cloud. Windows
+> Task Scheduler sirve como solución inicial, no como garantía absoluta.
+
+Para una prueba de restore trimestral: restaurar el último `.dump` en una base
+local nueva, ejecutar `scripts/verify-phase3.sql` y verificar `/health` contra
+esa base. Registrar fecha y resultado.
 
 ---
 

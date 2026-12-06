@@ -48,6 +48,10 @@
 .PARAMETER Confirm
     Debe ser exactamente RESTAURAR para ejecutar un restore.
 
+.PARAMETER RetentionDays
+    Días de retención de backups diarios en OutputDir. Default: 30.
+    Usá 0 para conservar todos. Solo aplica a Action Backup.
+
 .EXAMPLE
     .\scripts\backup-restore-postgres.ps1 -Action Backup -ConnectionStringFile "$env:USERPROFILE\.sg\prod.txt"
 
@@ -74,7 +78,9 @@ param(
 
     [switch]$Clean,
 
-    [string]$Confirm
+    [string]$Confirm,
+
+    [int]$RetentionDays = 30
 )
 
 $ErrorActionPreference = 'Stop'
@@ -198,10 +204,27 @@ if ($Action -eq 'Backup') {
     "$($hash.Hash)  $([IO.Path]::GetFileName($file))" |
         Set-Content -LiteralPath "$file.sha256" -Encoding ascii
 
+    $removed = 0
+    if ($RetentionDays -gt 0) {
+        $cutoff = (Get-Date).AddDays(-$RetentionDays)
+        $oldBackups = Get-ChildItem -LiteralPath $OutputDir -Filter 'sistema_gestion_*.dump' -File |
+            Where-Object { $_.LastWriteTime -lt $cutoff -and $_.FullName -ne $file }
+
+        foreach ($oldBackup in $oldBackups) {
+            Remove-Item -LiteralPath $oldBackup.FullName -Force
+            $oldHash = "$($oldBackup.FullName).sha256"
+            if (Test-Path -LiteralPath $oldHash) {
+                Remove-Item -LiteralPath $oldHash -Force
+            }
+            $removed++
+        }
+    }
+
     Write-Output "BACKUP OK"
     Write-Output "Archivo: $file"
     Write-Output "SHA256:  $($hash.Hash)"
     Write-Output "Host:    $($target.Host):$($target.Port) / $($target.Database)"
+    Write-Output "Retención: $removed backup(s) anterior(es) eliminado(s) (días: $RetentionDays)."
     exit 0
 }
 

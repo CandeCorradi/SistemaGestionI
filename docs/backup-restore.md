@@ -68,7 +68,8 @@ No pegues la cadena en el chat ni la escribas en el historial de PowerShell.
   -Action Backup `
   -ConnectionStringFile "$env:USERPROFILE\.sg\prod.txt" `
   -OutputDir "$env:USERPROFILE\SistemaGestionBackups" `
-  -RetentionDays 30
+  -RetentionDays 30 `
+  -Schema public
 ```
 
 El script:
@@ -76,10 +77,16 @@ El script:
 - Lee la cadena desde el archivo o desde
   `$env:ConnectionStrings__DefaultConnection`.
 - No imprime la cadena ni la contraseña.
-- Ejecuta `pg_dump --format=custom --no-owner --no-privileges`.
+- Ejecuta `pg_dump --format=custom --no-owner --no-privileges` sobre el
+  esquema `public` (datos de la aplicación).
 - Calcula SHA-256 y lo guarda al lado del `.dump`.
 - Elimina los backups `.dump` más antiguos que `-RetentionDays` (default 30;
   usá `0` para conservar todos).
+
+> Los esquemas internos de Supabase (`auth`, `storage`, `realtime`, `vault`,
+> `graphql`, `extensions`) no forman parte de este backup lógico y no se
+> restauran en un PostgreSQL local. Para un backup completo de la plataforma
+> Supabase, usar los backups gestionados por Supabase.
 
 ### 3.3 Verificación mínima del backup
 
@@ -138,7 +145,7 @@ New-Item -ItemType Directory -Force -Path "$env:USERPROFILE\SistemaGestionBackup
    - Add arguments:
 
 ```text
--NoProfile -ExecutionPolicy Bypass -File "C:\Users\corra\source\repos\SistemaGestionI\scripts\backup-restore-postgres.ps1" -Action Backup -ConnectionStringFile "C:\Users\corra\.sg\prod.txt" -OutputDir "C:\Users\corra\SistemaGestionBackups" -RetentionDays 30
+-NoProfile -ExecutionPolicy Bypass -File "C:\Users\corra\source\repos\SistemaGestionI\scripts\backup-restore-postgres.ps1" -Action Backup -ConnectionStringFile "C:\Users\corra\.sg\prod.txt" -OutputDir "C:\Users\corra\SistemaGestionBackups" -RetentionDays 30 -Schema public
 ```
 
    - Start in:
@@ -191,8 +198,13 @@ createdb -h localhost -p 5432 -U postgres sistema_gestion_restore
 ```
 
 Por seguridad, el script rechaza destinos remotos salvo que se pase
-`-AllowRemote`. El restore no borra objetos existentes salvo que se pase
-`-Clean`; para una base recién creada no hace falta.
+`-AllowRemote`.
+
+El restore no borra objetos existentes salvo que se pase `-Clean`. Si el
+backup se generó con `-Schema public`, la base nueva ya tiene el esquema
+`public` y `pg_restore` puede fallar con `schema "public" already exists`.
+En una base vacía, pasá `-Clean` de forma segura para que el restore recree
+ese esquema. No uses `-Clean` sobre una base con datos que quieras conservar.
 
 ### 4.4 Verificación posterior
 

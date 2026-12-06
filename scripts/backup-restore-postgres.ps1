@@ -38,6 +38,11 @@
     Carpeta de binarios de PostgreSQL. Si se omite, busca pg_dump/pg_restore
     en PATH y en Program Files.
 
+.PARAMETER Schema
+    Esquema a respaldar. Default: public (datos de la aplicación).
+    Usá -Schema '' para volcar la base completa (incluye esquemas internos
+    de Supabase, que no se restauran en un PostgreSQL local).
+
 .PARAMETER AllowRemote
     Permite restore contra un host remoto. Sin este switch solo acepta
     localhost/127.0.0.1/::1.
@@ -73,6 +78,8 @@ param(
     [string]$BackupFile,
 
     [string]$PgBin,
+
+    [string]$Schema = 'public',
 
     [switch]$AllowRemote,
 
@@ -197,7 +204,13 @@ if ($Action -eq 'Backup') {
     $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
     $file = Join-Path $OutputDir "sistema_gestion_${safeDb}_$stamp.dump"
 
-    & $pgDump --format=custom --no-owner --no-privileges --file $file
+    $dumpArgs = @('--format=custom', '--no-owner', '--no-privileges')
+    if (-not [string]::IsNullOrWhiteSpace($Schema)) {
+        $dumpArgs += "--schema=$Schema"
+    }
+    $dumpArgs += @('--file', $file)
+
+    & $pgDump @dumpArgs
     if ($LASTEXITCODE -ne 0) { throw "pg_dump falló con código $LASTEXITCODE." }
 
     $hash = Get-FileHash -LiteralPath $file -Algorithm SHA256

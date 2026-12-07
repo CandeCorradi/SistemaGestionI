@@ -39,9 +39,19 @@ function emptyLine(): LineState {
   return { productoId: '', descripcion: '', cantidad: '1', costoUnitario: '' };
 }
 
+/** Fecha local de hoy en 'YYYY-MM-DD' (no usar toISOString: en UTC-3
+ *  después de las 21:00 devuelve el día siguiente). */
+function hoyLocal(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 /** Fecha ISO a 'YYYY-MM-DD' para el input date. */
 function soloFecha(iso: string | null | undefined): string {
-  return iso ? iso.slice(0, 10) : new Date().toISOString().slice(0, 10);
+  return iso ? iso.slice(0, 10) : hoyLocal();
 }
 
 export function CompraFormModal({ open, compra, onClose, onSaved }: CompraFormModalProps) {
@@ -224,6 +234,11 @@ export function CompraFormModal({ open, compra, onClose, onSaved }: CompraFormMo
             </AppAlert>
           ) : null}
 
+          <AppAlert variant="info">
+            Registrá una compra ya realizada al proveedor. Confirmar no mueve
+            stock; Recibir genera el ingreso de stock y la deuda.
+          </AppAlert>
+
           <form id="compra-form" onSubmit={onSubmit} noValidate>
             <div className="row">
               <div className="col-md-6">
@@ -250,9 +265,9 @@ export function CompraFormModal({ open, compra, onClose, onSaved }: CompraFormMo
               </div>
               <div className="col-md-3">
                 <div className="mb-3">
-                  <span className="form-label d-block">Total estimado</span>
+                  <span className="form-label d-block">Total</span>
                   <div className="form-control bg-light font-monospace">{formatMoney(totalPreview)}</div>
-                  <div className="form-text">El backend recalcula el total definitivo.</div>
+                  <div className="form-text">Se calcula con cantidad × costo; el backend guarda el total definitivo.</div>
                 </div>
               </div>
             </div>

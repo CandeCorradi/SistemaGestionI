@@ -22,7 +22,7 @@ import { AnularPagoProveedorModal } from '@/features/pagos-proveedores/anular-pa
 import { getProveedor } from '@/services/proveedores';
 import { getCuentaCorriente } from '@/services/pagos-proveedores';
 import { listCompras } from '@/services/compras';
-import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
+import { formatDate, formatDateOnly, formatDateTime, formatMoney } from '@/lib/format';
 import {
   ESTADO_COMPRA_BADGE,
   ESTADO_COMPRA_LABELS,
@@ -341,7 +341,7 @@ export default function ProveedorDetailPage() {
                       },
                       {
                         header: 'Fecha',
-                        render: (row: CompraListItem) => formatDate(row.fecha),
+                        render: (row: CompraListItem) => formatDateOnly(row.fecha),
                       },
                       {
                         header: 'Estado',

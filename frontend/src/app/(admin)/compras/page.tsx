@@ -14,7 +14,7 @@ import { CompraFormModal } from '@/features/compras/compra-form-modal';
 import { getCompra, listCompras } from '@/services/compras';
 import { listProveedores } from '@/services/proveedores';
 import { usePagedList, type PagedQuery } from '@/hooks/usePagedList';
-import { formatDate, formatMoney } from '@/lib/format';
+import { formatDate, formatDateOnly, formatMoney } from '@/lib/format';
 import {
   ESTADO_COMPRA_BADGE,
   ESTADO_COMPRA_LABELS,
@@ -258,7 +258,7 @@ export default function ComprasPage() {
                 },
                 {
                   header: 'Fecha',
-                  render: (row: CompraListItem) => formatDate(row.fecha),
+                  render: (row: CompraListItem) => formatDateOnly(row.fecha),
                 },
                 {
                   header: 'Estado',

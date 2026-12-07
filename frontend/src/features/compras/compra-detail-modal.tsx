@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/features/auth/auth-provider';
 import { ApiError } from '@/services/api-client';
 import { cancelarCompra, confirmarCompra, getCompra, recibirCompra } from '@/services/compras';
-import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
+import { formatDateOnly, formatDateTime, formatMoney } from '@/lib/format';
 import {
   ESTADO_COMPRA_BADGE,
   ESTADO_COMPRA_LABELS,
@@ -206,7 +206,7 @@ export function CompraDetailModal({ open, compraId, onClose, onChanged }: Compra
                   <dt className="col-5 text-muted fw-normal">Proveedor</dt>
                   <dd className="col-7">{compra.proveedorNombre ?? `#${compra.proveedorId}`}</dd>
                   <dt className="col-5 text-muted fw-normal">Fecha</dt>
-                  <dd className="col-7">{formatDate(compra.fecha)}</dd>
+                  <dd className="col-7">{formatDateOnly(compra.fecha)}</dd>
                   <dt className="col-5 text-muted fw-normal">Estado</dt>
                   <dd className="col-7">
                     <span className={`badge ${ESTADO_COMPRA_BADGE[compra.estado]}`}>

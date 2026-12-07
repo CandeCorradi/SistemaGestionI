@@ -33,6 +33,50 @@ export function formatMoney(value: number): string {
   return moneyFormatter.format(value);
 }
 
+/**
+ * Interpreta importes escritos por el usuario en formato argentino o
+ * internacional. Acepta "105750", "105.750", "105.750,50", "105,750.50".
+ * En caso de un único separador con exactamente 3 dígitos finales se
+ * interpreta como separador de miles (ej. "106.000" = 106000).
+ */
+export function parseDecimalInput(value: string): number {
+  const raw = value
+    .trim()
+    .replace(/\s/g, '')
+    .replace(/\$/g, '')
+    .replace(/ARS/gi, '');
+  if (!raw) {
+    return NaN;
+  }
+
+  const lastDot = raw.lastIndexOf('.');
+  const lastComma = raw.lastIndexOf(',');
+  let normalized = raw;
+
+  if (lastDot >= 0 && lastComma >= 0) {
+    normalized =
+      lastDot > lastComma
+        ? raw.replace(/,/g, '')
+        : raw.replace(/\./g, '').replace(',', '.');
+  } else if (lastComma >= 0) {
+    const parts = raw.split(',');
+    normalized =
+      parts.length > 2 || (parts.length === 2 && parts[1].length === 3)
+        ? parts.join('')
+        : raw.replace(',', '.');
+  } else if (lastDot >= 0) {
+    const parts = raw.split('.');
+    if (parts.length > 2) {
+      normalized = parts.join('');
+    } else if (parts[1]?.length === 3) {
+      normalized = parts.join('');
+    }
+  }
+
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : NaN;
+}
+
 /** ISO UTC a fecha local (AGENTS.md §17: UTC en datos, zona local en UI). */
 export function formatDate(iso: string): string {
   const date = new Date(iso);

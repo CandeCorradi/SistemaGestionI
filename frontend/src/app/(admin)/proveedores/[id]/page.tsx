@@ -605,16 +605,18 @@ export default function ProveedorDetailPage() {
 
       {puedeVerPagos && cuenta ? (
         <>
-          <PagoProveedorFormModal
-            open={paymentOpen}
-            proveedorId={proveedorId}
-            compras={comprasParaImputar}
-            onClose={() => setPaymentOpen(false)}
-            onSaved={() => {
-              setPaymentOpen(false);
-              recargar();
-            }}
-          />
+          {paymentOpen ? (
+            <PagoProveedorFormModal
+              open
+              proveedorId={proveedorId}
+              compras={comprasParaImputar}
+              onClose={() => setPaymentOpen(false)}
+              onSaved={() => {
+                setPaymentOpen(false);
+                recargar();
+              }}
+            />
+          ) : null}
 
           <AnularPagoProveedorModal
             open={cancelTarget !== null}

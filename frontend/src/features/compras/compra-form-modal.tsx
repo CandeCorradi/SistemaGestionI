@@ -12,7 +12,7 @@ import { ApiError } from '@/services/api-client';
 import { createCompra, updateCompra } from '@/services/compras';
 import { listProveedores } from '@/services/proveedores';
 import { listProductos } from '@/services/productos';
-import { formatMoney } from '@/lib/format';
+import { formatMoney, parseDecimalInput } from '@/lib/format';
 import type { Compra, ProductoList, ProveedorList } from '@/types/api';
 import { Modal } from '@/components/ui/modal';
 import { AppAlert } from '@/components/ui/app-alert';
@@ -140,7 +140,7 @@ export function CompraFormModal({ open, compra, onClose, onSaved }: CompraFormMo
       if (!Number.isInteger(cantidad) || cantidad <= 0) {
         next[`cantidad-${index}`] = 'La cantidad debe ser un entero mayor a cero.';
       }
-      const costo = Number(line.costoUnitario);
+      const costo = parseDecimalInput(line.costoUnitario);
       if (!Number.isFinite(costo) || costo <= 0) {
         next[`costo-${index}`] = 'El costo debe ser mayor a cero.';
       }
@@ -151,7 +151,7 @@ export function CompraFormModal({ open, compra, onClose, onSaved }: CompraFormMo
 
   const totalPreview = lines.reduce((total, line) => {
     const cantidad = Number(line.cantidad);
-    const costo = Number(line.costoUnitario);
+    const costo = parseDecimalInput(line.costoUnitario);
     return total + (Number.isFinite(cantidad) && Number.isFinite(costo) ? cantidad * costo : 0);
   }, 0);
 
@@ -172,7 +172,7 @@ export function CompraFormModal({ open, compra, onClose, onSaved }: CompraFormMo
           productoId: Number(line.productoId),
           descripcion: line.descripcion.trim() || null,
           cantidad: Number(line.cantidad),
-          costoUnitario: Number(line.costoUnitario),
+          costoUnitario: parseDecimalInput(line.costoUnitario),
         })),
       };
 
@@ -304,7 +304,7 @@ export function CompraFormModal({ open, compra, onClose, onSaved }: CompraFormMo
                 <tbody>
                   {lines.map((line, index) => {
                     const cantidad = Number(line.cantidad);
-                    const costo = Number(line.costoUnitario);
+                    const costo = parseDecimalInput(line.costoUnitario);
                     const subtotal =
                       Number.isFinite(cantidad) && Number.isFinite(costo) ? cantidad * costo : 0;
                     return (
@@ -367,9 +367,9 @@ export function CompraFormModal({ open, compra, onClose, onSaved }: CompraFormMo
                         </td>
                         <td>
                           <input
-                            type="number"
-                            min={0.01}
-                            step={0.01}
+                            type="text"
+                            inputMode="decimal"
+                            placeholder="0,00"
                             className={`form-control form-control-sm ${
                               errors[`costo-${index}`] ? 'is-invalid' : ''
                             }`}

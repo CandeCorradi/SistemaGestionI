@@ -9,7 +9,7 @@
 import { useState, type FormEvent } from 'react';
 import { ApiError } from '@/services/api-client';
 import { registerPagoProveedor } from '@/services/pagos-proveedores';
-import { formatMoney } from '@/lib/format';
+import { formatMoney, parseDecimalInput } from '@/lib/format';
 import { METODO_PAGO_LABELS, type CompraListItem, type MetodoPago } from '@/types/api';
 import { Modal } from '@/components/ui/modal';
 import { AppAlert } from '@/components/ui/app-alert';
@@ -32,7 +32,11 @@ const METODO_OPTIONS = Object.entries(METODO_PAGO_LABELS).map(([value, label]) =
 
 /** Fecha local de hoy en formato 'YYYY-MM-DD' para el input date. */
 function hoy(): string {
-  return new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 /** Clave de idempotencia para evitar duplicados por doble click/reintento. */
@@ -56,6 +60,8 @@ export function PagoProveedorFormModal({
   const [metodo, setMetodo] = useState<MetodoPago>(0);
   const [referencia, setReferencia] = useState('');
   const [notas, setNotas] = useState('');
+  // Se genera al montar el modal. El padre lo monta sólo al abrirlo, para
+  // que cada pago tenga una clave de idempotencia nueva.
   const [clave] = useState(nuevaClave);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -67,7 +73,7 @@ export function PagoProveedorFormModal({
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    const monto = Number(importe);
+    const monto = parseDecimalInput(importe);
     if (!fecha) {
       setError('La fecha del pago es obligatoria.');
       return;
@@ -151,11 +157,12 @@ export function PagoProveedorFormModal({
             <AppInput
               label="Importe"
               name="importe"
-              type="number"
-              min="0.01"
-              step="0.01"
+              type="text"
+              inputMode="decimal"
+              placeholder="Ej: 105750,00"
               required
               value={importe}
+              hint="Podés usar coma o punto decimal; no hace falta separador de miles."
               onChange={(event) => setImporte(event.target.value)}
             />
           </div>

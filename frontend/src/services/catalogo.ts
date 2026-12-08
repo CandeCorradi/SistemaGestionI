@@ -1,5 +1,5 @@
 import { apiRequest } from './api-client';
-import type { CatalogoItem, CatalogoProducto, PagedResult, TipoProducto } from '@/types/api';
+import type { CatalogoItem, CatalogoProducto, PagedResult } from '@/types/api';
 
 /**
  * Catálogo público (api-spec §12A, functional-spec §9): endpoints
@@ -10,7 +10,6 @@ export interface CatalogoParams {
   page?: number;
   pageSize?: number;
   search?: string;
-  tipo?: TipoProducto;
   category?: string;
 }
 
@@ -23,7 +22,6 @@ export function listCatalogo(
       page: params.page,
       pageSize: params.pageSize,
       search: params.search,
-      type: params.tipo,
       category: params.category,
     },
     signal,

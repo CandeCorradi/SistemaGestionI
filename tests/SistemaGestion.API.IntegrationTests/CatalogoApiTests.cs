@@ -127,11 +127,37 @@ public sealed class CatalogoApiTests : IClassFixture<CatalogoApiTests.Factory>
     }
 
     [Fact]
-    public async Task List_WithInvalidType_ReturnsBadRequest()
+    public async Task List_ExcludesMaterialsAndSupplies()
     {
-        var response = await _client.GetAsync("/api/v1/catalog/products?type=999");
+        Productos.Seed(nombre: "Mueble Cat", tipo: TipoProducto.Mueble);
+        Productos.Seed(nombre: "Melamina Cat", tipo: TipoProducto.Melamina);
+        Productos.Seed(nombre: "Accesorio Cat", tipo: TipoProducto.Accesorio);
+        Productos.Seed(nombre: "Insumo Cat", tipo: TipoProducto.Insumo);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var response = await _client.GetAsync("/api/v1/catalog/products?pageSize=100");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var nombres = body.RootElement.GetProperty("items")
+            .EnumerateArray()
+            .Select(i => i.GetProperty("nombre").GetString())
+            .ToList();
+
+        Assert.Contains("Mueble Cat", nombres);
+        Assert.DoesNotContain("Melamina Cat", nombres);
+        Assert.DoesNotContain("Accesorio Cat", nombres);
+        Assert.DoesNotContain("Insumo Cat", nombres);
+    }
+
+    [Fact]
+    public async Task Detail_NonFurniture_ReturnsNotFound()
+    {
+        var melamina = Productos.Seed(nombre: "Melamina detalle", tipo: TipoProducto.Melamina);
+
+        var response = await _client.GetAsync($"/api/v1/catalog/products/{melamina.Id}");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]

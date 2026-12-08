@@ -25,7 +25,9 @@ public class CatalogController : ControllerBase
     }
 
     /// <summary>
-    /// Listado paginado del catálogo con búsqueda, tipo y categoría.
+    /// Listado paginado del catálogo público de muebles con búsqueda y
+    /// categoría. Los materiales, accesorios e insumos son de uso interno y
+    /// no se exponen en el catálogo público.
     /// </summary>
     [HttpGet]
     [AllowAnonymous]
@@ -34,12 +36,11 @@ public class CatalogController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = ProductosService.DefaultPageSize,
         [FromQuery] string? search = null,
-        [FromQuery] TipoProducto? type = null,
         [FromQuery] string? category = null,
         CancellationToken cancellationToken = default)
     {
         var result = await _productosService.GetCatalogPagedAsync(
-            page, pageSize, search, type, category, cancellationToken);
+            page, pageSize, search, TipoProducto.Mueble, category, cancellationToken);
 
         return ToHttpResult(result, Ok);
     }

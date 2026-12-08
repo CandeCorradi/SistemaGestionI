@@ -276,6 +276,15 @@ public sealed class ProductosService
             return Error.Validation($"El tipo {tipo.Value} no es un tipo de producto válido.");
         }
 
+        if (tipo.HasValue && tipo.Value != TipoProducto.Mueble)
+        {
+            return Error.Validation(
+                "El catálogo público solo muestra muebles. " +
+                "Los materiales, accesorios e insumos son de uso interno.");
+        }
+
+        tipo = TipoProducto.Mueble;
+
         var paged = await _repository.GetPagedAsync(
             page, pageSize, search, tipo, categoria,
             activo: true, showroom: null, lowStock: null, isCustom: null, cancellationToken);
@@ -318,7 +327,7 @@ public sealed class ProductosService
         CancellationToken cancellationToken = default)
     {
         var producto = await _repository.GetByIdAsync(id, cancellationToken);
-        if (producto is null || !producto.Activo)
+        if (producto is null || !producto.Activo || producto.Tipo != TipoProducto.Mueble)
         {
             return Error.NotFound($"El producto {id} no existe o no está disponible.");
         }

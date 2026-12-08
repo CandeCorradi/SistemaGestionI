@@ -436,23 +436,25 @@ permission.
 
 The public/client-facing catalog MUST allow users to:
 
-- browse products;
-- search products;
-- filter products;
+- browse furniture;
+- search furniture;
+- filter furniture by category;
 - view product details;
 - view images;
 - see availability;
 - distinguish standard and custom furniture.
 
+Materials, melamines, accessories and supplies are internal inputs and MUST NOT be exposed in the public catalog.
+
 Implementation (Phase 8, api-spec §12A): the catalog is exposed
 anonymously through `GET /api/v1/catalog/products` and
 `GET /api/v1/catalog/products/{id}`, consumed by the public
-`/catalogo` area of the frontend (list with search, type filter,
+`/catalogo` area of the frontend (list with search, category filter,
 pagination and cover image; detail with gallery, specifications and
-availability badge). Only active products are visible and the payloads
-exclude internal fields (cost, numeric stock, supplier, active flag);
-availability is the boolean `disponible` (BR-004). Inactive or unknown
-products respond `404`.
+availability badge). Only active **furniture** products are visible and the
+payloads exclude internal fields (cost, numeric stock, supplier, active
+flag); availability is the boolean `disponible` (BR-004). Inactive, unknown
+or non-furniture products respond `404`.
 
 The site root (`/`) redirects to `/catalogo`, so an anonymous visitor never
 lands on the login screen. Both public sections (`/catalogo` and

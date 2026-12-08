@@ -1009,12 +1009,14 @@ Query parameters for the list endpoint:
 page      (default 1)
 pageSize  (default 20, max 100)
 search    (name, SKU, description)
-type      (TipoProducto enum value)
 category  (exact match, case-insensitive)
 ```
 
-Only active products are returned; inactive products respond `404` on
-the detail endpoint so their existence is not disclosed (BR-004).
+The public catalog returns **only furniture** (`TipoProducto.Mueble`).
+Melamines, accessories, supplies and other internal inputs are not exposed.
+Only active products are returned; inactive, unknown or non-furniture
+products respond `404` on the detail endpoint so their existence is not
+disclosed (BR-004).
 
 Response DTOs expose exhibition data only. They MUST NOT include
 `costo`, `stockActual`, `stockMinimo`, `proveedorId` or `activo`

@@ -16,6 +16,9 @@ public sealed class FacturaDto
     /// <summary>Nombre del cliente congelado al emitir (BR-141).</summary>
     public string CustomerName { get; init; } = string.Empty;
 
+    /// <summary>Email de contacto del cliente, si está disponible.</summary>
+    public string? CustomerEmail { get; init; }
+
     /// <summary>Número interno del documento (SIM-######).</summary>
     public string Number { get; init; } = string.Empty;
 
@@ -45,6 +48,7 @@ public sealed class FacturaDto
             OrderId = f.PedidoId,
             CustomerId = f.ClienteId,
             CustomerName = f.ClienteNombre,
+            CustomerEmail = f.Pedido?.Cliente?.Email ?? f.Cliente?.Email,
             Number = f.Numero,
             IssueDate = f.FechaEmision,
             Total = f.Total,

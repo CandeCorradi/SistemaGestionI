@@ -198,6 +198,26 @@ public sealed class InvoicesApiTests : IClassFixture<InvoicesApiTests.Factory>
     }
 
     [Fact]
+    public async Task GetPdf_WithViewPermission_ReturnsPdf()
+    {
+        var orderId = await SeedDeliveredOrderAsync();
+
+        using var createBody = JsonDocument.Parse(
+            await (await PostInvoiceAsync(orderId)).Content.ReadAsStringAsync());
+        var invoiceId = createBody.RootElement.GetProperty("id").GetInt32();
+
+        var request = AuthenticatedRequest(
+            HttpMethod.Get, $"/api/v1/facturas/{invoiceId}/pdf", ViewToken);
+        var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/pdf", response.Content.Headers.ContentType?.MediaType);
+        var bytes = await response.Content.ReadAsByteArrayAsync();
+        Assert.True(bytes.Length > 100);
+        Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(bytes, 0, 4));
+    }
+
+    [Fact]
     public async Task Create_WithoutFacturasCreate_ReturnsForbidden()
     {
         var orderId = await SeedAcceptedOrderAsync();

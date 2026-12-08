@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SistemaGestion.Application.Abstractions;
+using SistemaGestion.Application.Facturacion.Abstractions;
 using SistemaGestion.Domain.Common;
 using SistemaGestion.Infrastructure.Authentication.Firebase;
 using SistemaGestion.Infrastructure.Persistence;
@@ -48,6 +49,7 @@ public static class DependencyInjection
         services.AddScoped<INotificacionRepository, NotificacionRepository>();
         services.AddScoped<IReportRepository, ReportRepository>();
         services.AddScoped<IReportExporter, Reporting.ReportExporter>();
+        services.AddScoped<IFacturaPdfGenerator, Reporting.FacturaPdfGenerator>();
         services.AddScoped<IDashboardRepository, DashboardRepository>();
 
         services.AddSingleton<ITimeProvider, SystemTimeProvider>();

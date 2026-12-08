@@ -13,7 +13,8 @@
 import { useCallback, useState, type FormEvent } from 'react';
 import { useAuth } from '@/features/auth/auth-provider';
 import { OrderDetailModal } from '@/features/pedidos/order-detail-modal';
-import { createFactura, listFacturas } from '@/services/facturas';
+import { createFactura, downloadFacturaPdf, listFacturas } from '@/services/facturas';
+import { saveBlob } from '@/services/reportes';
 import { ApiError } from '@/services/api-client';
 import { usePagedList, type PagedQuery } from '@/hooks/usePagedList';
 import { formatDateTime, formatMoney } from '@/lib/format';
@@ -57,6 +58,8 @@ export default function FacturasPage() {
   });
 
   const [detailId, setDetailId] = useState<number | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [downloadingId, setDownloadingId] = useState<number | null>(null);
 
   const [emitOpen, setEmitOpen] = useState(false);
   const [emitOrderId, setEmitOrderId] = useState('');
@@ -84,8 +87,7 @@ export default function FacturasPage() {
     setEmitFieldError(null);
   };
 
-  const onSubmitEmision = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const onSubmitEmision = async (event: FormEvent<HTMLFormElement>) => {    event.preventDefault();
     setEmitError(null);
     setEmitFieldError(null);
 
@@ -115,6 +117,53 @@ export default function FacturasPage() {
     }
   };
 
+  const handleDownloadPdf = async (row: FacturaItem) => {
+    setActionError(null);
+    setDownloadingId(row.id);
+    try {
+      const file = await downloadFacturaPdf(row.id);
+      saveBlob(file.blob, file.fileName);
+    } catch (error) {
+      setActionError(
+        error instanceof Error
+          ? error.message
+          : 'No se pudo descargar la factura.'
+      );
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
+  const handleEmail = async (row: FacturaItem) => {
+    setActionError(null);
+    setDownloadingId(row.id);
+    try {
+      const file = await downloadFacturaPdf(row.id);
+      saveBlob(file.blob, file.fileName);
+
+      const subject = encodeURIComponent(
+        `Factura ${row.number} - Mueblería Corradi`
+      );
+      const body = encodeURIComponent(
+        `Hola ${row.customerName},\n\n` +
+          `Adjunto la factura ${row.number} por ${formatMoney(row.total)}.\n\n` +
+          'Saludos,\nMueblería Corradi'
+      );
+      const recipient = row.customerEmail
+        ? encodeURIComponent(row.customerEmail)
+        : '';
+      window.location.href = `mailto:${recipient}?subject=${subject}&body=${body}`;
+    } catch (error) {
+      setActionError(
+        error instanceof Error
+          ? error.message
+          : 'No se pudo preparar el email de la factura.'
+      );
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
   return (
     <>
       <div className="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
@@ -134,6 +183,18 @@ export default function FacturasPage() {
           </AppButton>
         ) : null}
       </div>
+
+      {actionError ? (
+        <AppAlert variant="danger" onClose={() => setActionError(null)}>
+          {actionError}
+        </AppAlert>
+      ) : null}
+
+      <p className="text-muted small">
+        El PDF es un documento simulado. <strong>Enviar por email</strong>{' '}
+        descarga el PDF y abre tu cliente de correo; adjuntá el archivo antes de
+        enviar.
+      </p>
 
       <PanelCard
         title="Historial"
@@ -256,20 +317,48 @@ export default function FacturasPage() {
               ]}
               rows={list.items}
               rowKey={(row) => row.id}
-              actions={
-                can('PEDIDOS_VIEW')
-                  ? (row) => (
-                      <button
-                        type="button"
-                        className="btn btn-outline-secondary btn-sm"
-                        title="Ver el pedido facturado"
-                        onClick={() => setDetailId(row.orderId)}
-                      >
-                        <i className="bi bi-eye" aria-hidden="true" />
-                      </button>
-                    )
-                  : undefined
-              }
+              actions={(row) => (
+                <div className="d-flex gap-1">
+                  {can('PEDIDOS_VIEW') ? (
+                    <button
+                      type="button"
+                      className="btn btn-outline-secondary btn-sm"
+                      title="Ver el pedido facturado"
+                      aria-label="Ver el pedido facturado"
+                      onClick={() => setDetailId(row.orderId)}
+                    >
+                      <i className="bi bi-eye" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary btn-sm"
+                    title="Descargar factura en PDF"
+                    aria-label="Descargar factura en PDF"
+                    disabled={downloadingId === row.id}
+                    onClick={() => void handleDownloadPdf(row)}
+                  >
+                    <i
+                      className={`bi ${
+                        downloadingId === row.id
+                          ? 'bi-hourglass-split'
+                          : 'bi-file-earmark-pdf'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline-primary btn-sm"
+                    title="Enviar factura por email"
+                    aria-label="Enviar factura por email"
+                    disabled={downloadingId === row.id}
+                    onClick={() => void handleEmail(row)}
+                  >
+                    <i className="bi bi-envelope" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
             />
             <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 border-top p-3">
               <span className="small text-muted">

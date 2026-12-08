@@ -825,7 +825,13 @@ Implemented behavior (BR-130/BR-131):
 - fiscal integration is isolated behind `IBillingService`, so a future
   ARCA connection does not require rewriting the domain model;
 - no annulment or editing endpoints in this phase; the document is
-  never presented as an authorized fiscal invoice.
+  never presented as an authorized fiscal invoice;
+- PDF download (`GET /api/v1/facturas/{id}/pdf`) generated from the frozen
+  snapshot and explicitly marked as simulated;
+- client-side email preparation: the frontend downloads the PDF and opens
+  a `mailto:` link with the customer email, number and total prefilled.
+  The user attaches the PDF before sending; no external email provider is
+  involved in this phase.
 
 ---
 

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SistemaGestion.API.Authorization;
 using SistemaGestion.Application.Facturacion;
+using SistemaGestion.Application.Facturacion.Abstractions;
 using SistemaGestion.Application.Facturacion.Dtos;
 using SistemaGestion.Domain.Authorization;
 using SistemaGestion.Shared.Results;
@@ -21,9 +22,14 @@ public class InvoicesController : ControllerBase
 {
     private readonly FacturasService _facturasService;
 
-    public InvoicesController(FacturasService facturasService)
+    private readonly IFacturaPdfGenerator _pdfGenerator;
+
+    public InvoicesController(
+        FacturasService facturasService,
+        IFacturaPdfGenerator pdfGenerator)
     {
         _facturasService = facturasService;
+        _pdfGenerator = pdfGenerator;
     }
 
     /// <summary>Listado paginado global de facturas con filtros.</summary>
@@ -59,6 +65,32 @@ public class InvoicesController : ControllerBase
         var result = await _facturasService.GetByIdAsync(id, cancellationToken);
 
         return ToHttpResult(result, Ok);
+    }
+
+    /// <summary>
+    /// Descarga la factura simulada en PDF (FACTURAS_VIEW). El documento es
+    /// un snapshot y se identifica como simulado.
+    /// </summary>
+    [HttpGet("facturas/{id:int}/pdf")]
+    [RequirePermission(Permisos.FacturasView)]
+    [Produces("application/pdf")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetPdf(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        var result = await _facturasService.GetByIdAsync(id, cancellationToken);
+
+        return ToHttpResult(result, factura =>
+        {
+            var pdf = _pdfGenerator.Generate(factura);
+            return File(
+                pdf,
+                "application/pdf",
+                $"factura-{factura.Number}.pdf");
+        });
     }
 
     /// <summary>

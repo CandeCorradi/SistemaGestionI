@@ -2408,6 +2408,7 @@ All timestamps are UTC instants (AGENTS.md §17).
   "orderId": 3,
   "customerId": 7,
   "customerName": "Ana García",
+  "customerEmail": "ana@example.com",
   "number": "SIM-000001",
   "issueDate": "2026-10-06T14:00:00Z",
   "total": 480000.00,
@@ -2465,6 +2466,25 @@ GET /api/v1/facturas/{id}
 
 Permission: `FACTURAS_VIEW`. `400` for an invalid id, `404` when the
 invoice is unknown.
+
+## PDF
+
+```http
+GET /api/v1/facturas/{id}/pdf
+```
+
+Permission: `FACTURAS_VIEW`. Returns `application/pdf` with the invoice
+snapshot. The document is explicitly marked as simulated and is not a
+fiscal invoice. The PDF is generated server-side from the frozen invoice
+data, so later changes to products or customers do not alter it.
+
+## Email (client-side)
+
+This phase does not send email from the backend. The frontend downloads
+the PDF and opens a `mailto:` link with the customer email, invoice number
+and total prefilled. The user must attach the downloaded PDF before
+sending. This keeps the simulated-invoice phase free of external email
+providers and credentials.
 
 ## Create
 

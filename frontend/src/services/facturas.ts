@@ -1,4 +1,4 @@
-import { apiRequest } from './api-client';
+import { apiDownload, apiRequest } from './api-client';
 import type {
   CreateFacturaInput,
   FacturaItem,
@@ -47,4 +47,14 @@ export function createFactura(input: CreateFacturaInput): Promise<FacturaItem> {
     method: 'POST',
     body: input,
   });
+}
+
+/**
+ * Descarga el PDF de una factura simulada (GET /api/v1/facturas/{id}/pdf).
+ * Requiere FACTURAS_VIEW.
+ */
+export function downloadFacturaPdf(
+  id: number
+): Promise<{ blob: Blob; fileName: string }> {
+  return apiDownload(`/api/v1/facturas/${id}/pdf`);
 }

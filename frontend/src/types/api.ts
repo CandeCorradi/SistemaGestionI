@@ -563,6 +563,8 @@ export interface FacturaItem {
   customerId: number;
   /** Nombre del cliente congelado al emitir (BR-141). */
   customerName: string;
+  /** Email de contacto del cliente, si está disponible. */
+  customerEmail: string | null;
   /** Documento interno SIM-######. */
   number: string;
   /** Momento de emisión en UTC. */

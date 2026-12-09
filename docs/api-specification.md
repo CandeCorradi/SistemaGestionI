@@ -2478,13 +2478,11 @@ snapshot. The document is explicitly marked as simulated and is not a
 fiscal invoice. The PDF is generated server-side from the frozen invoice
 data, so later changes to products or customers do not alter it.
 
-## Email (client-side)
+## Distribution (manual)
 
-This phase does not send email from the backend. The frontend downloads
-the PDF and opens a `mailto:` link with the customer email, invoice number
-and total prefilled. The user must attach the downloaded PDF before
-sending. This keeps the simulated-invoice phase free of external email
-providers and credentials.
+This phase does not send email from the backend. The frontend only
+downloads the PDF; the user sends it manually through the email client of
+their choice.
 
 ## Create
 

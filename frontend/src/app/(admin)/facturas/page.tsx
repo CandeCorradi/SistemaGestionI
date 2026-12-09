@@ -134,36 +134,6 @@ export default function FacturasPage() {
     }
   };
 
-  const handleEmail = async (row: FacturaItem) => {
-    setActionError(null);
-    setDownloadingId(row.id);
-    try {
-      const file = await downloadFacturaPdf(row.id);
-      saveBlob(file.blob, file.fileName);
-
-      const subject = encodeURIComponent(
-        `Factura ${row.number} - Mueblería Corradi`
-      );
-      const body = encodeURIComponent(
-        `Hola ${row.customerName},\n\n` +
-          `Adjunto la factura ${row.number} por ${formatMoney(row.total)}.\n\n` +
-          'Saludos,\nMueblería Corradi'
-      );
-      const recipient = row.customerEmail
-        ? encodeURIComponent(row.customerEmail)
-        : '';
-      window.location.href = `mailto:${recipient}?subject=${subject}&body=${body}`;
-    } catch (error) {
-      setActionError(
-        error instanceof Error
-          ? error.message
-          : 'No se pudo preparar el email de la factura.'
-      );
-    } finally {
-      setDownloadingId(null);
-    }
-  };
-
   return (
     <>
       <div className="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
@@ -191,9 +161,8 @@ export default function FacturasPage() {
       ) : null}
 
       <p className="text-muted small">
-        El PDF es un documento simulado. <strong>Enviar por email</strong>{' '}
-        descarga el PDF y abre tu cliente de correo; adjuntá el archivo antes de
-        enviar.
+        El PDF es un documento simulado. Descargalo para enviarlo por email o
+        guardarlo; el envío se realiza manualmente.
       </p>
 
       <PanelCard
@@ -346,16 +315,6 @@ export default function FacturasPage() {
                       }`}
                       aria-hidden="true"
                     />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-outline-primary btn-sm"
-                    title="Enviar factura por email"
-                    aria-label="Enviar factura por email"
-                    disabled={downloadingId === row.id}
-                    onClick={() => void handleEmail(row)}
-                  >
-                    <i className="bi bi-envelope" aria-hidden="true" />
                   </button>
                 </div>
               )}

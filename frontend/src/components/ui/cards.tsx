@@ -39,17 +39,24 @@ interface PanelCardProps {
   title: string;
   actions?: ReactNode;
   children: ReactNode;
+  /** Clases del cuerpo; por defecto `p-0` para tablas a sangre. */
+  bodyClassName?: string;
 }
 
 /** Panel genérico con encabezado (contenedores de listados). */
-export function PanelCard({ title, actions, children }: PanelCardProps) {
+export function PanelCard({
+  title,
+  actions,
+  children,
+  bodyClassName = 'p-0',
+}: PanelCardProps) {
   return (
     <div className="card panel-card shadow-sm">
       <div className="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
         <h5 className="mb-0">{title}</h5>
         {actions ? <div className="d-flex flex-wrap gap-2">{actions}</div> : null}
       </div>
-      <div className="card-body p-0">{children}</div>
+      <div className={`card-body ${bodyClassName}`.trim()}>{children}</div>
     </div>
   );
 }

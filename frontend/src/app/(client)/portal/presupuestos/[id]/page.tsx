@@ -159,7 +159,7 @@ export default function PortalQuoteDetailPage() {
 
       <div className="row g-3">
         <div className="col-12 col-lg-8">
-          <PanelCard title="Detalle del trabajo">
+          <PanelCard title="Detalle del trabajo" bodyClassName="p-3">
             <DataTable
               columns={[
                 {
@@ -203,7 +203,7 @@ export default function PortalQuoteDetailPage() {
         </div>
 
         <div className="col-12 col-lg-4">
-          <PanelCard title="Información">
+          <PanelCard title="Información" bodyClassName="p-3">
             <dl className="small mb-0">
               <dt>Validez</dt>
               <dd>{quote.expirationDate ? formatDate(quote.expirationDate) : 'Sin vencimiento'}</dd>

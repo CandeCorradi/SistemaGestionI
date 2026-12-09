@@ -33,7 +33,7 @@ import { PanelCard } from '@/components/ui/cards';
 import { DataTable } from '@/components/ui/data-table';
 import { AppAlert } from '@/components/ui/app-alert';
 import { AppButton } from '@/components/ui/app-button';
-import { AppInput } from '@/components/ui/form-fields';
+import { AppInput, AppSelect } from '@/components/ui/form-fields';
 import { EmptyState } from '@/components/ui/empty-state';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 
@@ -175,15 +175,16 @@ export default function ReportesPage() {
         </AppAlert>
       ) : null}
 
-      <PanelCard title="Filtros">
+      <PanelCard title="Filtros" bodyClassName="p-3">
         <div className="row g-3 align-items-end">
           <div className="col-12 col-md-3">
-            <label className="form-label small" htmlFor="reporte-tipo">
-              Reporte
-            </label>
-            <select
-              id="reporte-tipo"
-              className="form-select"
+            <AppSelect
+              label="Reporte"
+              name="reporte-tipo"
+              options={REPORT_KEYS.map((reportKey) => ({
+                value: reportKey,
+                label: REPORT_KEY_LABELS[reportKey],
+              }))}
               value={key}
               onChange={(event) => {
                 setKey(event.target.value as ReportKey);
@@ -191,13 +192,7 @@ export default function ReportesPage() {
                 setDraftMethod('');
                 setDraftType('');
               }}
-            >
-              {REPORT_KEYS.map((reportKey) => (
-                <option key={reportKey} value={reportKey}>
-                  {REPORT_KEY_LABELS[reportKey]}
-                </option>
-              ))}
-            </select>
+            />
           </div>
           <div className="col-6 col-md-2">
             <AppInput
@@ -220,77 +215,65 @@ export default function ReportesPage() {
 
           {key === 'orders' || key === 'quotes' ? (
             <div className="col-6 col-md-2">
-              <label className="form-label small" htmlFor="reporte-estado">
-                Estado
-              </label>
-              <select
-                id="reporte-estado"
-                className="form-select"
-                value={draftStatus}
-                onChange={(event) => setDraftStatus(event.target.value)}
-              >
-                <option value="">Todos</option>
-                {(key === 'orders'
+              <AppSelect
+                label="Estado"
+                name="reporte-estado"
+                options={(key === 'orders'
                   ? (Object.keys(ESTADO_PEDIDO_LABELS) as string[])
                   : (Object.keys(ESTADO_PRESUPUESTO_LABELS) as string[])
-                ).map((value) => (
-                  <option key={value} value={value}>
-                    {key === 'orders'
+                ).map((value) => ({
+                  value,
+                  label:
+                    key === 'orders'
                       ? ESTADO_PEDIDO_LABELS[Number(value) as EstadoPedido]
-                      : ESTADO_PRESUPUESTO_LABELS[Number(value) as EstadoPresupuesto]}
-                  </option>
-                ))}
-              </select>
+                      : ESTADO_PRESUPUESTO_LABELS[Number(value) as EstadoPresupuesto],
+                }))}
+                placeholder="Todos"
+                value={draftStatus}
+                onChange={(event) => setDraftStatus(event.target.value)}
+              />
             </div>
           ) : null}
 
           {key === 'payments' ? (
             <div className="col-6 col-md-2">
-              <label className="form-label small" htmlFor="reporte-metodo">
-                Método de pago
-              </label>
-              <select
-                id="reporte-metodo"
-                className="form-select"
+              <AppSelect
+                label="Método de pago"
+                name="reporte-metodo"
+                options={(Object.keys(METODO_PAGO_LABELS) as string[]).map((value) => ({
+                  value,
+                  label: METODO_PAGO_LABELS[Number(value) as MetodoPago],
+                }))}
+                placeholder="Todos"
                 value={draftMethod}
                 onChange={(event) => setDraftMethod(event.target.value)}
-              >
-                <option value="">Todos</option>
-                {(Object.keys(METODO_PAGO_LABELS) as string[]).map((value) => (
-                  <option key={value} value={value}>
-                    {METODO_PAGO_LABELS[Number(value) as MetodoPago]}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
           ) : null}
 
           {key === 'inventory' ? (
             <div className="col-6 col-md-2">
-              <label className="form-label small" htmlFor="reporte-tipo-producto">
-                Tipo de producto
-              </label>
-              <select
-                id="reporte-tipo-producto"
-                className="form-select"
+              <AppSelect
+                label="Tipo de producto"
+                name="reporte-tipo-producto"
+                options={(Object.keys(TIPO_PRODUCTO_LABELS) as string[]).map((value) => ({
+                  value,
+                  label: TIPO_PRODUCTO_LABELS[Number(value) as TipoProducto],
+                }))}
+                placeholder="Todos"
                 value={draftType}
                 onChange={(event) => setDraftType(event.target.value)}
-              >
-                <option value="">Todos</option>
-                {(Object.keys(TIPO_PRODUCTO_LABELS) as string[]).map((value) => (
-                  <option key={value} value={value}>
-                    {TIPO_PRODUCTO_LABELS[Number(value) as TipoProducto]}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
           ) : null}
 
-          <div className="col-12 col-md-3">
-            <AppButton onClick={onApply}>
-              <i className="bi bi-funnel me-1" aria-hidden="true" />
-              Aplicar
-            </AppButton>
+          <div className="col-12 col-md-3 ms-md-auto">
+            <div className="mb-3">
+              <AppButton className="w-100" onClick={onApply}>
+                <i className="bi bi-funnel me-1" aria-hidden="true" />
+                Aplicar
+              </AppButton>
+            </div>
           </div>
         </div>
       </PanelCard>

@@ -200,6 +200,7 @@ export default function CatalogoDetailPage() {
               ) : null}
             </div>
 
+            <span className="price-reference-label">Precio de referencia</span>
             <p className="detail-price">{formatMoney(producto.precio)}</p>
 
             <span
@@ -245,7 +246,7 @@ export default function CatalogoDetailPage() {
                 className="btn btn-primary"
               >
                 <i className="bi bi-file-earmark-text me-1" aria-hidden="true" />
-                Solicitar presupuesto
+                Cotizar este mueble
               </Link>
               <Link href="/showroom" className="btn btn-outline-secondary">
                 Ver trabajos
@@ -253,8 +254,8 @@ export default function CatalogoDetailPage() {
             </div>
 
             <div className="detail-note">
-              ¿Te interesa esta pieza? Solicitá un presupuesto desde tu cuenta y
-              el equipo te responde con una propuesta a medida.
+              El precio publicado es orientativo. Cotizamos según medidas,
+              materiales y terminación.
             </div>
           </div>
         </div>

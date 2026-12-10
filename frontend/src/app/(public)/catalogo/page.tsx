@@ -115,6 +115,7 @@ export default function CatalogoPage() {
                     <h2 className="catalog-card-title">{item.nombre}</h2>
                     <div className="catalog-card-footer">
                       <span className="catalog-card-price">
+                        <span className="price-reference-label">Precio de referencia</span>
                         {formatMoney(item.precio)}
                       </span>
                       <span

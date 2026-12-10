@@ -1,16 +1,13 @@
 "use client";
 
 /**
- * Barra de navegación de las áreas públicas con acceso al carrito de la
- * vidriera (AGENTS.md §23) y al selector de tema. Es cliente porque el
- * contador del carrito vive en localStorage.
+ * Barra de navegación de las áreas públicas y selector de tema.
  */
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/features/auth/auth-provider";
 import { getPublicEntry } from "@/features/auth/public-entry";
-import { useCart } from "@/features/carrito/cart-provider";
 import { Brand } from "@/components/brand/brand";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 
@@ -21,7 +18,6 @@ const NAV_LINKS = [
 
 export function PublicNav() {
   const pathname = usePathname();
-  const { count, openCart } = useCart();
   const { account, initializing } = useAuth();
   const entry = getPublicEntry(account);
 
@@ -46,16 +42,6 @@ export function PublicNav() {
 
           <div className="site-actions">
             <ThemeToggle />
-
-            <button
-              type="button"
-              className="btn btn-outline-secondary btn-sm cart-button"
-              onClick={openCart}
-              aria-label={`Abrir carrito${count > 0 ? ` (${count})` : ""}`}
-            >
-              <i className="bi bi-cart3" aria-hidden="true" />
-              {count > 0 ? <span className="cart-count">{count}</span> : null}
-            </button>
 
             {initializing ? (
               <span

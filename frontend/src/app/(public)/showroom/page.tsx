@@ -9,11 +9,9 @@
  */
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { listShowroom } from "@/services/showroom";
 import { usePagedList, type PagedQuery } from "@/hooks/usePagedList";
-import { useCart } from "@/features/carrito/cart-provider";
-import { useCartEntry } from "@/features/carrito/use-cart-entry";
 import type { ShowroomItem } from "@/types/api";
 import { AppAlert } from "@/components/ui/app-alert";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -24,45 +22,6 @@ import { PublicPageHeader } from "@/components/layout/public-page-header";
 
 export default function ShowroomPage() {
   const [categoria, setCategoria] = useState("");
-  const [addedId, setAddedId] = useState<number | null>(null);
-  const { openCart } = useCart();
-  const { add } = useCartEntry();
-
-  // Al volver del login con ?cart=1 se reabre el carrito para completar la
-  // compra sin que el visitante tenga que buscarlo de nuevo. El parámetro se
-  // quita de la URL para que un refresco posterior no vuelva a abrirlo.
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("cart") !== "1") {
-      return;
-    }
-    openCart();
-    params.delete("cart");
-    const query = params.toString();
-    window.history.replaceState(
-      null,
-      "",
-      `${window.location.pathname}${query ? `?${query}` : ""}`
-    );
-  }, [openCart]);
-
-  function handleAdd(item: ShowroomItem) {
-    const result = add({
-      id: item.id,
-      nombre: item.nombre,
-      categoria: item.categoria,
-      tipoMueble: item.tipoMueble,
-      imagenUrl: item.imagenUrl,
-    });
-    if (result !== "added") {
-      return;
-    }
-    setAddedId(item.id);
-    window.setTimeout(
-      () => setAddedId((current) => (current === item.id ? null : current)),
-      1500
-    );
-  }
 
   const fetcher = useCallback(
     (query: PagedQuery, signal?: AbortSignal) =>
@@ -191,24 +150,14 @@ export default function ShowroomPage() {
                     </Link>
 
                     <div className="showroom-card-footer">
-                      <button
-                        type="button"
-                        className={`btn btn-sm ${
-                          addedId === item.id
-                            ? "btn-success"
-                            : "btn-outline-primary"
-                        }`}
-                        onClick={() => handleAdd(item)}
-                        title="Agregar al carrito"
+                      <Link
+                        href={`/portal/presupuestos?solicitar=1&trabajoId=${item.id}`}
+                        className="btn btn-sm btn-outline-primary"
+                        title="Quiero algo similar"
                       >
-                        <i
-                          className={`bi ${
-                            addedId === item.id ? "bi-check-lg" : "bi-cart-plus"
-                          } me-1`}
-                          aria-hidden="true"
-                        />
-                        {addedId === item.id ? "Agregado" : "Agregar al carrito"}
-                      </button>
+                        <i className="bi bi-chat-square-text me-1" aria-hidden="true" />
+                        Quiero algo similar
+                      </Link>
                     </div>
                   </div>
                 </article>

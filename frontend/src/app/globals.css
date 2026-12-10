@@ -600,6 +600,19 @@ code {
   margin-top: 0.5rem;
 }
 
+.price-reference-label {
+  color: var(--corradi-muted);
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.price-reference-label + .detail-price {
+  margin-top: 0.2rem;
+}
+
 .catalog-card-footer {
   align-items: center;
   display: flex;

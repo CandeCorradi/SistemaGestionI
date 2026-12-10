@@ -12,7 +12,6 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ApiError } from "@/services/api-client";
 import { getShowroom } from "@/services/showroom";
-import { useCartEntry } from "@/features/carrito/use-cart-entry";
 import type { ShowroomTrabajo } from "@/types/api";
 import { AppAlert } from "@/components/ui/app-alert";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
@@ -27,7 +26,6 @@ export default function ShowroomDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [mainIndex, setMainIndex] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-  const { add } = useCartEntry();
 
   const validId = Number.isInteger(id) && id > 0;
 
@@ -103,22 +101,6 @@ export default function ShowroomDetailPage() {
   const imagenes = trabajo.imagenes;
   const imagenPrincipal =
     imagenes.length > 0 ? imagenes[Math.min(mainIndex, imagenes.length - 1)] : null;
-
-  function handleAdd(openAfter: boolean) {
-    if (!trabajo) {
-      return;
-    }
-    add(
-      {
-        id: trabajo.id,
-        nombre: trabajo.nombre,
-        categoria: trabajo.categoria,
-        tipoMueble: trabajo.tipoMueble,
-        imagenUrl: trabajo.imagenes[0]?.url ?? null,
-      },
-      { openAfter }
-    );
-  }
 
   return (
     <>
@@ -262,27 +244,21 @@ export default function ShowroomDetailPage() {
             ) : null}
 
             <div className="detail-actions">
-              <button
-                type="button"
+              <Link
+                href={`/portal/presupuestos?solicitar=1&trabajoId=${trabajo.id}`}
                 className="btn btn-primary"
-                onClick={() => handleAdd(true)}
               >
-                <i className="bi bi-bag-check me-1" aria-hidden="true" />
-                Comprar ahora
-              </button>
-              <button
-                type="button"
-                className="btn btn-outline-primary"
-                onClick={() => handleAdd(false)}
-              >
-                <i className="bi bi-cart-plus me-1" aria-hidden="true" />
-                Agregar al carrito
-              </button>
+                <i className="bi bi-chat-square-text me-1" aria-hidden="true" />
+                Quiero algo similar
+              </Link>
+              <Link href="/catalogo" className="btn btn-outline-secondary">
+                Ver catálogo
+              </Link>
             </div>
 
             <div className="detail-note">
-              ¿Te gusta este trabajo? Mirá el catálogo o solicitá un presupuesto
-              desde tu cuenta.
+              ¿Te gusta este trabajo? Pedí algo similar y el equipo lo cotiza a
+              medida según tus medidas y materiales.
             </div>
           </div>
         </div>

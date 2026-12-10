@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ApiError } from '@/services/api-client';
 import { getCatalogo } from '@/services/catalogo';
+import { getShowroom } from '@/services/showroom';
 import { listMyQuotes, requestQuote } from '@/services/portal';
 import { usePagedList, type PagedQuery } from '@/hooks/usePagedList';
 import { formatDate, formatMoney } from '@/lib/format';
@@ -21,6 +22,7 @@ import {
   type CatalogoProducto,
   type EstadoPresupuesto,
   type QuoteListItem,
+  type ShowroomTrabajo,
 } from '@/types/api';
 import { PanelCard } from '@/components/ui/cards';
 import { DataTable } from '@/components/ui/data-table';
@@ -68,6 +70,43 @@ function buildQuoteDescription(producto: CatalogoProducto): string {
   return lines.join('\n').slice(0, 500);
 }
 
+type QuoteOrigin =
+  | { kind: 'product'; product: CatalogoProducto }
+  | { kind: 'work'; work: ShowroomTrabajo };
+
+/** Descripción inicial de la solicitud a partir de un trabajo del showroom. */
+function buildWorkQuoteDescription(trabajo: ShowroomTrabajo): string {
+  const lines = [`Quiero algo similar a: ${trabajo.nombre}`];
+  lines.push(`Trabajo realizado del showroom #${trabajo.id}`);
+
+  const descripcion = trabajo.descripcion?.trim();
+  if (descripcion) {
+    lines.push(
+      `Descripción: ${descripcion.length > 140 ? `${descripcion.slice(0, 137)}...` : descripcion}`
+    );
+  }
+  if (trabajo.tipoMueble) {
+    lines.push(`Tipo de mueble: ${trabajo.tipoMueble}`);
+  }
+  if (trabajo.categoria) {
+    lines.push(`Categoría: ${trabajo.categoria}`);
+  }
+  if (trabajo.medidas) {
+    lines.push(`Medidas: ${trabajo.medidas}`);
+  }
+  if (trabajo.melamina) {
+    lines.push(`Melamina: ${trabajo.melamina}`);
+  }
+  if (trabajo.accesorios) {
+    lines.push(`Accesorios: ${trabajo.accesorios}`);
+  }
+  if (trabajo.tags.length > 0) {
+    lines.push(`Etiquetas: ${trabajo.tags.join(', ')}`);
+  }
+  lines.push('Sin precio de referencia: cotizar a medida.');
+  return lines.join('\n').slice(0, 500);
+}
+
 export default function PortalQuotesPage() {
   const router = useRouter();
   const [statusFilter, setStatusFilter] = useState<EstadoPresupuesto | ''>('');
@@ -78,7 +117,7 @@ export default function PortalQuotesPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [requestOk, setRequestOk] = useState<string | null>(null);
-  const [selectedProduct, setSelectedProduct] = useState<CatalogoProducto | null>(null);
+  const [origin, setOrigin] = useState<QuoteOrigin | null>(null);
 
   const fetcher = useCallback(
     (query: PagedQuery, signal?: AbortSignal) =>
@@ -106,7 +145,11 @@ export default function PortalQuotesPage() {
     }
 
     const productoId = Number(params.get('productoId'));
-    if (!Number.isInteger(productoId) || productoId <= 0) {
+    const trabajoId = Number(params.get('trabajoId'));
+    const fromProduct = Number.isInteger(productoId) && productoId > 0;
+    const fromWork = Number.isInteger(trabajoId) && trabajoId > 0;
+
+    if (!fromProduct && !fromWork) {
       return;
     }
 
@@ -115,12 +158,21 @@ export default function PortalQuotesPage() {
 
     const load = async () => {
       try {
-        const producto = await getCatalogo(productoId, controller.signal);
-        if (cancelled) {
-          return;
+        if (fromProduct) {
+          const producto = await getCatalogo(productoId, controller.signal);
+          if (cancelled) {
+            return;
+          }
+          setOrigin({ kind: 'product', product: producto });
+          setDescription(buildQuoteDescription(producto));
+        } else {
+          const trabajo = await getShowroom(trabajoId, controller.signal);
+          if (cancelled) {
+            return;
+          }
+          setOrigin({ kind: 'work', work: trabajo });
+          setDescription(buildWorkQuoteDescription(trabajo));
         }
-        setSelectedProduct(producto);
-        setDescription(buildQuoteDescription(producto));
         setCantidad('1');
         setFieldError(null);
         setFormError(null);
@@ -128,10 +180,15 @@ export default function PortalQuotesPage() {
         setRequestOpen(true);
       } catch (err) {
         if (!cancelled) {
+          const notFound = err instanceof ApiError && err.isNotFound;
           setFormError(
-            err instanceof ApiError && err.isNotFound
-              ? 'El mueble seleccionado ya no está disponible. Podés describir la solicitud manualmente.'
-              : 'No pudimos cargar el mueble seleccionado. Podés describir la solicitud manualmente.'
+            fromProduct
+              ? notFound
+                ? 'El mueble seleccionado ya no está disponible. Podés describir la solicitud manualmente.'
+                : 'No pudimos cargar el mueble seleccionado. Podés describir la solicitud manualmente.'
+              : notFound
+                ? 'El trabajo seleccionado ya no está disponible. Podés describir la solicitud manualmente.'
+                : 'No pudimos cargar el trabajo seleccionado. Podés describir la solicitud manualmente.'
           );
           setRequestOpen(true);
         }
@@ -150,7 +207,7 @@ export default function PortalQuotesPage() {
   }, [router]);
 
   function openRequest() {
-    setSelectedProduct(null);
+    setOrigin(null);
     setDescription('');
     setCantidad('1');
     setFieldError(null);
@@ -178,7 +235,7 @@ export default function PortalQuotesPage() {
     try {
       const quote = await requestQuote({ description: description.trim(), cantidad: quantity });
       setRequestOpen(false);
-      setSelectedProduct(null);
+      setOrigin(null);
       setRequestOk(
         `Solicitud #${quote.id} enviada. El equipo la cotiza y te la deja disponible acá.`
       );
@@ -368,11 +425,15 @@ export default function PortalQuotesPage() {
         }
       >
         {formError ? <AppAlert variant="danger">{formError}</AppAlert> : null}
-        {selectedProduct ? (
+        {origin ? (
           <div className="border rounded-3 p-3 mb-3 d-flex gap-3 align-items-center">
             <StorageImage
-              src={selectedProduct.imagenes[0]?.url}
-              alt={selectedProduct.nombre}
+              src={
+                origin.kind === 'product'
+                  ? origin.product.imagenes[0]?.url
+                  : origin.work.imagenes[0]?.url
+              }
+              alt={origin.kind === 'product' ? origin.product.nombre : origin.work.nombre}
               className="rounded object-fit-cover"
               style={{ width: '4.5rem', height: '4.5rem' }}
               fallback={
@@ -384,24 +445,35 @@ export default function PortalQuotesPage() {
                 </div>
               }
             />
-            <div>
-              <div className="fw-semibold">{selectedProduct.nombre}</div>
-              <div className="small text-muted">
-                {[
-                  selectedProduct.categoria,
-                  selectedProduct.material,
-                  selectedProduct.dimensiones,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
+            {origin.kind === 'product' ? (
+              <div>
+                <div className="fw-semibold">{origin.product.nombre}</div>
+                <div className="small text-muted">
+                  {[origin.product.categoria, origin.product.material, origin.product.dimensiones]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </div>
+                <div className="small text-muted">
+                  Producto del catálogo #{origin.product.id}
+                </div>
+                <div className="small text-muted">
+                  Precio de referencia: {formatMoney(origin.product.precio)}
+                </div>
               </div>
-              <div className="small text-muted">
-                Producto del catálogo #{selectedProduct.id}
+            ) : (
+              <div>
+                <div className="fw-semibold">{origin.work.nombre}</div>
+                <div className="small text-muted">
+                  {[origin.work.tipoMueble, origin.work.categoria, origin.work.medidas]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </div>
+                <div className="small text-muted">
+                  Trabajo realizado del showroom #{origin.work.id}
+                </div>
+                <div className="small text-muted">Sin precio: se cotiza a medida.</div>
               </div>
-              <div className="small text-muted">
-                Precio de referencia: {formatMoney(selectedProduct.precio)}
-              </div>
-            </div>
+            )}
           </div>
         ) : null}
         <p className="small text-muted">

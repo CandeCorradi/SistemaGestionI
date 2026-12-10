@@ -456,6 +456,12 @@ payloads exclude internal fields (cost, numeric stock, supplier, active
 flag); availability is the boolean `disponible` (BR-004). Inactive, unknown
 or non-furniture products respond `404`.
 
+The displayed product price is a **reference/base price**, not a binding
+final price. The detail action is **Cotizar este mueble** and opens the
+client portal request prefilled with the product data and reference price;
+the team sets the final quote according to dimensions, materials and
+finish.
+
 The site root (`/`) redirects to `/catalogo`, so an anonymous visitor never
 lands on the login screen. Both public sections (`/catalogo` and
 `/showroom`) share a page header with a link back to the home page and a
@@ -466,14 +472,14 @@ navigation client-side; route protection is unchanged (`/dashboard` and
 users to `/login`).
 
 Anonymous visitors can browse the catalog, product details and the
-showroom freely. Actions that require an account — adding a work to the
-cart, checking out or opening the client portal — redirect to `/login` with
-the current destination. A work added before signing in is kept as a
-pending intention and applied to the cart on return, so the visitor can
-continue the operation. Cover and gallery images render through
-`StorageImage`, which falls back to the section placeholder when the public
-URL is empty or the object returns an error (for example, after moving the
-Supabase project) instead of showing the browser's broken-image icon.
+showroom freely. Actions that require an account - requesting a quote
+from the catalog or showroom, or opening the client portal - redirect to
+`/login` with the current destination, including the source item, so the
+prefilled request is restored after signing in. Cover and gallery images
+render through `StorageImage`, which falls back to the section placeholder
+when the public URL is empty or the object returns an error (for example,
+after moving the Supabase project) instead of showing the browser's
+broken-image icon.
 
 Finished furniture available for display MUST be represented in the showroom.
 
@@ -499,22 +505,23 @@ reorder by insertion, delete). Works are internal records of the
 carpentry; the showcase never exposes administrative fields or other
 clients' data.
 
-### Cart and purchase intent
+### Quote intent from the showcase
 
-Visitors can add published works to a browser-side cart
-(`localStorage`, no session required) from the list or the detail page.
-When they choose **Finalizar compra**:
+Published works are a portfolio: they have no price and are not sold
+directly. The list and detail actions are **Quiero algo similar**, which
+opens the client portal request prefilled with the work's name, type,
+description, dimensions, materials, accessories and tags. The line remains
+unpriced for the team to quote.
 
-- without a session, they are redirected to `/login?redirect=/showroom?cart=1`;
-  the cart survives the login and the panel reopens (the `cart` parameter
-  is removed afterwards so a reload does not reopen it);
-- with a `Cliente` session, the selection becomes a quote request
-  (`POST /api/v1/my/quotes`) describing the chosen works. The team quotes
-  it and the client can accept it from the portal, which creates the
-  order (BR-064/BR-065);
-- staff accounts cannot purchase: the cart requires a customer account.
+- Without a session, the visitor is redirected to
+  `/login?redirect=...` preserving the showcase path and query string; after
+  signing in, the prefilled request opens automatically.
+- With a `Cliente` session, the request is sent through
+  `POST /api/v1/my/quotes`.
+- Staff accounts cannot open the client request: the portal guard sends
+  them back to the administrative panel.
 
-The cart never sends prices, roles or permissions to the backend; the
+The request never sends prices, roles or permissions to the backend; the
 commercial totals remain server-side.
 
 ### Google sign-in
@@ -957,13 +964,17 @@ The client dashboard MUST provide:
 - **WhatsApp contact** as a contact link (AGENTS.md §21), shown when
   `NEXT_PUBLIC_WHATSAPP_NUMBER` is configured;
 - **Catalog access**: delivered together with the catalog/showroom
-  phase (AGENTS.md §69). The catalog detail's **Solicitar presupuesto**
+  phase (AGENTS.md §69). The catalog detail's **Cotizar este mueble**
   action opens the portal request prefilled with the selected furniture's
   name, general description, category, material, finish, color,
   dimensions, catalog id and reference price. The customer can edit the
   description and quantity; the request line remains unpriced for the
   team to quote. The team can open the request from its notification and
   edit the draft to assign prices before sending it to the customer.
+- **Showroom access**: the works list and detail offer **Quiero algo
+  similar**, which opens the same request prefilled with the work's
+  portfolio data (type, description, dimensions, melamine, accessories,
+  tags). Works have no price and are not sold directly.
 
 The customer MUST NOT see or modify internal data (prices under
 revision, stock, users, suppliers, permissions) nor access other

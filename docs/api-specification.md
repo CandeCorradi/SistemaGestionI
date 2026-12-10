@@ -678,6 +678,27 @@ Response: `200` with `{ items[], totalPaid, balance }` (§17);
 `404` when the order is unknown or foreign. `balance` is computed by
 the backend (BR-083).
 
+## Order invoice
+
+```http
+GET /api/v1/my/orders/{id}/invoice
+```
+
+Response: `200` with the invoice object (§17A) of the caller's order;
+`404` when the order is unknown, foreign or does not have an invoice yet.
+No granular permission is required: ownership is enforced from the
+Firebase token (BR-010).
+
+## Order invoice PDF
+
+```http
+GET /api/v1/my/orders/{id}/invoice/pdf
+```
+
+Response: `application/pdf` generated from the frozen invoice snapshot;
+`404` under the same ownership/existence rules as the invoice detail.
+
+
 ## List payments (own)
 
 ```http
@@ -2478,11 +2499,22 @@ snapshot. The document is explicitly marked as simulated and is not a
 fiscal invoice. The PDF is generated server-side from the frozen invoice
 data, so later changes to products or customers do not alter it.
 
-## Distribution (manual)
+## Distribution
 
-This phase does not send email from the backend. The frontend only
-downloads the PDF; the user sends it manually through the email client of
-their choice.
+Invoice emission publishes an in-app notification to the customer
+(`FacturaEmitida`, §18) referencing the order. The customer downloads
+the PDF from the order detail in the portal. The backend does not send
+email.
+
+To resend the notification for an existing invoice:
+
+```http
+POST /api/v1/facturas/{id}/notify
+```
+
+Permission: `FACTURAS_VIEW`. Publishes the same notification again and
+returns the invoice object; `404` when the invoice is unknown. The admin
+frontend exposes this as a per-row action.
 
 ## Create
 
@@ -2559,6 +2591,7 @@ POST /api/v1/notifications/read-all
 3 PagoRegistrado
 4 PedidoListo
 5 PresupuestoSolicitado
+6 FacturaEmitida
 ```
 
 `entityType`/`entityId` reference the originating business entity

@@ -1,9 +1,10 @@
-import { apiRequest } from './api-client';
+import { apiDownload, apiRequest } from './api-client';
 import type {
   ClienteProfile,
   ClienteSummary,
   EstadoPedido,
   EstadoPresupuesto,
+  FacturaItem,
   ListParams,
   Order,
   OrderHistoryItem,
@@ -127,6 +128,21 @@ export function getMyOrderPayments(
   signal?: AbortSignal
 ): Promise<OrderPayments> {
   return apiRequest<OrderPayments>(`/api/v1/my/orders/${id}/payments`, { signal });
+}
+
+/** Factura emitida de un pedido propio (404 si todavía no tiene factura). */
+export function getMyOrderInvoice(
+  id: number,
+  signal?: AbortSignal
+): Promise<FacturaItem> {
+  return apiRequest<FacturaItem>(`/api/v1/my/orders/${id}/invoice`, { signal });
+}
+
+/** Descarga el PDF de la factura del pedido propio. */
+export function downloadMyOrderInvoicePdf(
+  id: number
+): Promise<{ blob: Blob; fileName: string }> {
+  return apiDownload(`/api/v1/my/orders/${id}/invoice/pdf`);
 }
 
 // --- Pagos ------------------------------------------------------------

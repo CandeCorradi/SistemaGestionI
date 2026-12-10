@@ -26,4 +26,10 @@ public enum TipoNotificacion
     /// (BR-092, functional-spec §10/§23); avisa al equipo para cotizar.
     /// </summary>
     PresupuestoSolicitado = 5,
+
+    /// <summary>
+    /// Factura emitida (BR-092, functional-spec §20/§23); avisa al
+    /// cliente que el documento ya está disponible en su portal.
+    /// </summary>
+    FacturaEmitida = 6,
 }

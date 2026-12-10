@@ -39,6 +39,14 @@ public interface IFacturaRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Factura de un pedido con Pedido+Cliente y Usuario, de solo lectura.
+    /// Devuelve null si el pedido todavía no fue facturado.
+    /// </summary>
+    Task<Factura?> GetByPedidoReadOnlyAsync(
+        int pedidoId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Listado paginado global con filtros de pedido, cliente y fechas y
     /// búsqueda en número de documento o nombre de cliente. Incluye
     /// Pedido+Cliente y Usuario.

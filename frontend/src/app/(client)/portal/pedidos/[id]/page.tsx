@@ -10,12 +10,16 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ApiError } from '@/services/api-client';
-import { getMyOrder, getMyOrderHistory, getMyOrderPayments } from '@/services/portal';
+import { getMyOrder, getMyOrderHistory, getMyOrderPayments, getMyOrderInvoice, downloadMyOrderInvoicePdf } from '@/services/portal';
+import { saveBlob } from '@/services/reportes';
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
 import {
+  ESTADO_FACTURA_BADGE,
+  ESTADO_FACTURA_LABELS,
   ESTADO_PEDIDO_BADGE,
   ESTADO_PEDIDO_LABELS,
   METODO_PAGO_LABELS,
+  type FacturaItem,
   type Order,
   type OrderHistoryItem,
   type OrderPayments,
@@ -23,6 +27,7 @@ import {
 import { PanelCard, StatCard } from '@/components/ui/cards';
 import { DataTable } from '@/components/ui/data-table';
 import { AppAlert } from '@/components/ui/app-alert';
+import { AppButton } from '@/components/ui/app-button';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 
 export default function PortalOrderDetailPage() {
@@ -32,6 +37,9 @@ export default function PortalOrderDetailPage() {
   const [order, setOrder] = useState<Order | null>(null);
   const [history, setHistory] = useState<OrderHistoryItem[]>([]);
   const [payments, setPayments] = useState<OrderPayments | null>(null);
+  const [invoice, setInvoice] = useState<FacturaItem | null>(null);
+  const [downloadingInvoice, setDownloadingInvoice] = useState(false);
+  const [invoiceError, setInvoiceError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const validId = Number.isInteger(id) && id > 0;
@@ -45,15 +53,18 @@ export default function PortalOrderDetailPage() {
 
     const load = async () => {
       try {
-        const [orderResult, historyResult, paymentsResult] = await Promise.all([
+        const [orderResult, historyResult, paymentsResult, invoiceResult] = await Promise.all([
           getMyOrder(id, controller.signal),
           getMyOrderHistory(id, controller.signal),
           getMyOrderPayments(id, controller.signal),
+          getMyOrderInvoice(id, controller.signal).catch(() => null),
         ]);
         if (!cancelled) {
           setOrder(orderResult);
           setHistory(historyResult);
           setPayments(paymentsResult);
+          setInvoice(invoiceResult);
+          setInvoiceError(null);
           setError(null);
         }
       } catch (err) {
@@ -75,6 +86,21 @@ export default function PortalOrderDetailPage() {
       controller.abort();
     };
   }, [id, validId]);
+
+  const handleDownloadInvoice = async () => {
+    setInvoiceError(null);
+    setDownloadingInvoice(true);
+    try {
+      const file = await downloadMyOrderInvoicePdf(id);
+      saveBlob(file.blob, file.fileName);
+    } catch (err) {
+      setInvoiceError(
+        err instanceof Error ? err.message : 'No se pudo descargar la factura.'
+      );
+    } finally {
+      setDownloadingInvoice(false);
+    }
+  };
 
   if (!validId) {
     return (
@@ -258,6 +284,50 @@ export default function PortalOrderDetailPage() {
               </ul>
             )}
           </PanelCard>
+
+          {invoice ? (
+            <PanelCard title="Factura">
+              <div className="p-3 small">
+                <div className="d-flex justify-content-between gap-2">
+                  <span className="text-muted">Número</span>
+                  <span className="font-monospace">{invoice.number}</span>
+                </div>
+                <div className="d-flex justify-content-between gap-2 mt-1">
+                  <span className="text-muted">Emisión</span>
+                  <span>{formatDateTime(invoice.issueDate)}</span>
+                </div>
+                <div className="d-flex justify-content-between gap-2 mt-1">
+                  <span className="text-muted">Total</span>
+                  <span className="font-monospace">{formatMoney(invoice.total)}</span>
+                </div>
+                <div className="d-flex justify-content-between align-items-center gap-2 mt-1">
+                  <span className="text-muted">Estado</span>
+                  <span className={`badge ${ESTADO_FACTURA_BADGE[invoice.status]}`}>
+                    {ESTADO_FACTURA_LABELS[invoice.status]}
+                  </span>
+                </div>
+                {invoice.isSimulated ? (
+                  <p className="text-muted mt-2 mb-0">
+                    Documento interno simulado (no fiscal).
+                  </p>
+                ) : null}
+                <AppButton
+                  variant="outline-secondary"
+                  className="btn-sm mt-3"
+                  loading={downloadingInvoice}
+                  icon={<i className="bi bi-file-earmark-pdf me-1" aria-hidden="true" />}
+                  onClick={() => void handleDownloadInvoice()}
+                >
+                  Descargar PDF
+                </AppButton>
+                {invoiceError ? (
+                  <div className="text-danger mt-2" role="alert">
+                    {invoiceError}
+                  </div>
+                ) : null}
+              </div>
+            </PanelCard>
+          ) : null}
 
           <PanelCard title="Pagos del pedido">
             {!payments || payments.items.length === 0 ? (

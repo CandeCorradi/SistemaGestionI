@@ -33,6 +33,20 @@ public sealed class PortalClientesServiceTests
         FakeNotificacionPublisher Notificaciones)
         CreateService()
     {
+        var (service, clientes, presupuestos, pedidos, pagos, notificaciones, _) =
+            CreateServiceWithFacturas();
+        return (service, clientes, presupuestos, pedidos, pagos, notificaciones);
+    }
+
+    private static (PortalClientesService Service,
+        FakeClienteRepository Clientes,
+        FakePresupuestoRepository Presupuestos,
+        FakePedidoRepository Pedidos,
+        FakePagoRepository Pagos,
+        FakeNotificacionPublisher Notificaciones,
+        FakeFacturaRepository Facturas)
+        CreateServiceWithFacturas()
+    {
         var clientes = new FakeClienteRepository();
         var productos = new FakeProductoRepository();
         var pedidos = new FakePedidoRepository();
@@ -41,6 +55,7 @@ public sealed class PortalClientesServiceTests
         var usuarios = new FakeUsuarioRepository();
         var clock = new FakeClock();
         var notificaciones = new FakeNotificacionPublisher();
+        var facturas = new FakeFacturaRepository();
 
         var service = new PortalClientesService(
             clientes,
@@ -49,9 +64,10 @@ public sealed class PortalClientesServiceTests
             new PedidosService(pedidos, usuarios, clock, notificaciones),
             new PagosService(pagos, pedidos, usuarios, clock, notificaciones),
             pagos,
+            facturas,
             notificaciones);
 
-        return (service, clientes, presupuestos, pedidos, pagos, notificaciones);
+        return (service, clientes, presupuestos, pedidos, pagos, notificaciones, facturas);
     }
 
     private static Cliente SeedCliente(
@@ -427,6 +443,56 @@ public sealed class PortalClientesServiceTests
         var (service, _, _, _, _, _) = CreateService();
 
         var result = await service.GetSummaryAsync("uid-sin-vinculo");
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("NotFound.Error", result.Error.Code);
+    }
+
+    // ------------------------------------------------------------------
+    // Factura del pedido
+    // ------------------------------------------------------------------
+
+    [Fact]
+    public async Task GetOrderInvoice_OwnOrderWithInvoice_ReturnsInvoice()
+    {
+        var (service, clientes, _, pedidos, _, _, facturas) =
+            CreateServiceWithFacturas();
+        var propio = SeedCliente(clientes, Uid, "factura@test.com");
+        var pedido = pedidos.Seed(propio.Id, 500m);
+        facturas.Seed(pedido.Id, propio.Id, 500m, "SIM-000001");
+
+        var result = await service.GetOrderInvoiceAsync(Uid, pedido.Id);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("SIM-000001", result.Value.Number);
+        Assert.Equal(500m, result.Value.Total);
+        Assert.Equal(pedido.Id, result.Value.OrderId);
+    }
+
+    [Fact]
+    public async Task GetOrderInvoice_OrderWithoutInvoice_ReturnsNotFound()
+    {
+        var (service, clientes, _, pedidos, _, _, _) = CreateServiceWithFacturas();
+        var propio = SeedCliente(clientes, Uid, "sin-factura@test.com");
+        var pedido = pedidos.Seed(propio.Id, 100m);
+
+        var result = await service.GetOrderInvoiceAsync(Uid, pedido.Id);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("NotFound.Error", result.Error.Code);
+    }
+
+    [Fact]
+    public async Task GetOrderInvoice_ForeignOrder_ReturnsNotFound()
+    {
+        var (service, clientes, _, pedidos, _, _, facturas) =
+            CreateServiceWithFacturas();
+        SeedCliente(clientes, Uid, "propio@test.com");
+        var ajeno = SeedCliente(clientes, UidOtro, "ajeno@test.com");
+        var pedidoAjeno = pedidos.Seed(ajeno.Id, 500m);
+        facturas.Seed(pedidoAjeno.Id, ajeno.Id, 500m, "SIM-000002");
+
+        var result = await service.GetOrderInvoiceAsync(Uid, pedidoAjeno.Id);
 
         Assert.True(result.IsFailure);
         Assert.Equal("NotFound.Error", result.Error.Code);
@@ -887,5 +953,61 @@ public sealed class PortalClientesServiceTests
 
             return Task.FromResult(new ClientePagosResumen(totalPedidos, totalPagado));
         }
+    }
+
+    private sealed class FakeFacturaRepository : IFacturaRepository
+    {
+        private readonly List<Factura> _facturas = new();
+
+        private int _nextId = 1;
+
+        public Factura Seed(
+            int pedidoId,
+            int clienteId,
+            decimal total,
+            string numero)
+        {
+            var factura = Factura.Crear(
+                pedidoId, clienteId, "Cliente Test", total,
+                DateTime.UtcNow, usuarioId: null, notas: null);
+            factura.Id = _nextId++;
+            factura.AsignarDocumento(numero, esSimulada: true);
+            _facturas.Add(factura);
+            return factura;
+        }
+
+        public Task<bool> ExistsByPedidoAsync(
+            int pedidoId, CancellationToken cancellationToken = default)
+            => Task.FromResult(_facturas.Any(f => f.PedidoId == pedidoId));
+
+        public Task AddAsync(
+            Factura factura, CancellationToken cancellationToken = default)
+        {
+            factura.Id = _nextId++;
+            _facturas.Add(factura);
+            return Task.CompletedTask;
+        }
+
+        public Task SaveChangesAsync(CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+
+        public Task ExecuteInTransactionAsync(
+            Func<CancellationToken, Task> operation,
+            CancellationToken cancellationToken = default)
+            => operation(cancellationToken);
+
+        public Task<Factura?> GetByIdReadOnlyAsync(
+            int id, CancellationToken cancellationToken = default)
+            => Task.FromResult(_facturas.FirstOrDefault(f => f.Id == id));
+
+        public Task<Factura?> GetByPedidoReadOnlyAsync(
+            int pedidoId, CancellationToken cancellationToken = default)
+            => Task.FromResult(_facturas.FirstOrDefault(f => f.PedidoId == pedidoId));
+
+        public Task<PagedResult<Factura>> GetPagedAsync(
+            int page, int pageSize, int? pedidoId, int? clienteId,
+            DateTime? dateFrom, DateTime? dateTo, string? search,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(new PagedResult<Factura>());
     }
 }

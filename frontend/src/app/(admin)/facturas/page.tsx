@@ -13,7 +13,7 @@
 import { useCallback, useState, type FormEvent } from 'react';
 import { useAuth } from '@/features/auth/auth-provider';
 import { OrderDetailModal } from '@/features/pedidos/order-detail-modal';
-import { createFactura, downloadFacturaPdf, listFacturas } from '@/services/facturas';
+import { createFactura, downloadFacturaPdf, listFacturas, notifyFactura } from '@/services/facturas';
 import { saveBlob } from '@/services/reportes';
 import { ApiError } from '@/services/api-client';
 import { usePagedList, type PagedQuery } from '@/hooks/usePagedList';
@@ -59,7 +59,9 @@ export default function FacturasPage() {
 
   const [detailId, setDetailId] = useState<number | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [actionOk, setActionOk] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
+  const [notifyingId, setNotifyingId] = useState<number | null>(null);
 
   const [emitOpen, setEmitOpen] = useState(false);
   const [emitOrderId, setEmitOrderId] = useState('');
@@ -99,8 +101,11 @@ export default function FacturasPage() {
 
     setEmitting(true);
     try {
-      await createFactura({ orderId, notes: emitNotes.trim() || null });
+      const factura = await createFactura({ orderId, notes: emitNotes.trim() || null });
       cerrarEmision();
+      setActionOk(
+        `Factura ${factura.number} emitida. Se generó la notificación para el cliente.`
+      );
       list.reload();
     } catch (error) {
       if (error instanceof ApiError) {
@@ -134,6 +139,26 @@ export default function FacturasPage() {
     }
   };
 
+  const handleNotify = async (row: FacturaItem) => {
+    setActionError(null);
+    setActionOk(null);
+    setNotifyingId(row.id);
+    try {
+      await notifyFactura(row.id);
+      setActionOk(
+        `Se generó la notificación de la factura ${row.number} para el cliente.`
+      );
+    } catch (error) {
+      setActionError(
+        error instanceof ApiError
+          ? error.message
+          : 'No se pudo notificar al cliente.'
+      );
+    } finally {
+      setNotifyingId(null);
+    }
+  };
+
   return (
     <>
       <div className="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
@@ -154,6 +179,16 @@ export default function FacturasPage() {
         ) : null}
       </div>
 
+      {actionOk ? (
+        <AppAlert
+          variant="success"
+          title="Cliente notificado"
+          onClose={() => setActionOk(null)}
+        >
+          {actionOk}
+        </AppAlert>
+      ) : null}
+
       {actionError ? (
         <AppAlert variant="danger" onClose={() => setActionError(null)}>
           {actionError}
@@ -161,8 +196,10 @@ export default function FacturasPage() {
       ) : null}
 
       <p className="text-muted small">
-        El PDF es un documento simulado. Descargalo para enviarlo por email o
-        guardarlo; el envío se realiza manualmente.
+        El PDF es un documento simulado. Al emitir la factura se genera
+        automáticamente una notificación en el portal del cliente, que puede
+        descargar el PDF desde el detalle de su pedido. También podés descargarlo
+        para enviarlo por email.
       </p>
 
       <PanelCard
@@ -299,6 +336,21 @@ export default function FacturasPage() {
                       <i className="bi bi-eye" aria-hidden="true" />
                     </button>
                   ) : null}
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary btn-sm"
+                    title="Notificar al cliente en el portal"
+                    aria-label="Notificar al cliente en el portal"
+                    disabled={notifyingId === row.id}
+                    onClick={() => void handleNotify(row)}
+                  >
+                    <i
+                      className={`bi ${
+                        notifyingId === row.id ? 'bi-hourglass-split' : 'bi-send'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
                   <button
                     type="button"
                     className="btn btn-outline-secondary btn-sm"

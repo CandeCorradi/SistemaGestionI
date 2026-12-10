@@ -64,6 +64,14 @@ public sealed class FakeFacturaRepository : IFacturaRepository
         return Task.FromResult(factura);
     }
 
+    public Task<Factura?> GetByPedidoReadOnlyAsync(
+        int pedidoId, CancellationToken cancellationToken = default)
+    {
+        var factura = _facturas.FirstOrDefault(f => f.PedidoId == pedidoId);
+        Attach(factura);
+        return Task.FromResult(factura);
+    }
+
     public Task<PagedResult<Factura>> GetPagedAsync(
         int page, int pageSize, int? pedidoId, int? clienteId,
         DateTime? dateFrom, DateTime? dateTo, string? search,

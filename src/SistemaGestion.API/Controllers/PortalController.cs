@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SistemaGestion.Application.Pagos.Dtos;
 using SistemaGestion.Application.Pedidos.Dtos;
+using SistemaGestion.Application.Facturacion.Abstractions;
+using SistemaGestion.Application.Facturacion.Dtos;
 using SistemaGestion.Application.PortalClientes;
 using SistemaGestion.Application.Presupuestos.Dtos;
 using SistemaGestion.Domain.Enums;
@@ -25,9 +27,14 @@ public class PortalController : ControllerBase
 {
     private readonly PortalClientesService _portal;
 
-    public PortalController(PortalClientesService portal)
+    private readonly IFacturaPdfGenerator _pdfGenerator;
+
+    public PortalController(
+        PortalClientesService portal,
+        IFacturaPdfGenerator pdfGenerator)
     {
         _portal = portal;
+        _pdfGenerator = pdfGenerator;
     }
 
     /// <summary>Perfil del cliente vinculado al token.</summary>
@@ -178,6 +185,38 @@ public class PortalController : ControllerBase
         var result = await _portal.GetOrderPaymentsAsync(Uid, id, cancellationToken);
 
         return ToHttpResult(result, Ok);
+    }
+
+    /// <summary>Factura emitida de un pedido propio (404 si no existe).</summary>
+    [HttpGet("orders/{id:int}/invoice")]
+    [ProducesResponseType(typeof(FacturaDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetOrderInvoice(int id, CancellationToken cancellationToken)
+    {
+        var result = await _portal.GetOrderInvoiceAsync(Uid, id, cancellationToken);
+
+        return ToHttpResult(result, Ok);
+    }
+
+    /// <summary>
+    /// PDF de la factura de un pedido propio. Aplica ownership estricto:
+    /// un pedido ajeno o sin factura responde 404.
+    /// </summary>
+    [HttpGet("orders/{id:int}/invoice/pdf")]
+    [Produces("application/pdf")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetOrderInvoicePdf(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        var result = await _portal.GetOrderInvoiceAsync(Uid, id, cancellationToken);
+
+        return ToHttpResult(result, factura =>
+        {
+            var pdf = _pdfGenerator.Generate(factura);
+            return File(pdf, "application/pdf", $"factura-{factura.Number}.pdf");
+        });
     }
 
     /// <summary>Listado paginado de los pagos propios.</summary>

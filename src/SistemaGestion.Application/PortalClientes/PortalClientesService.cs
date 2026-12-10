@@ -1,6 +1,7 @@
 using SistemaGestion.Application.Abstractions;
 using SistemaGestion.Application.Clientes;
 using SistemaGestion.Application.Clientes.Dtos;
+using SistemaGestion.Application.Facturacion.Dtos;
 using SistemaGestion.Application.Pagos;
 using SistemaGestion.Application.Pagos.Dtos;
 using SistemaGestion.Application.Pedidos;
@@ -40,6 +41,8 @@ public sealed class PortalClientesService
 
     private readonly IPagoRepository _pagosRepository;
 
+    private readonly IFacturaRepository _facturas;
+
     private readonly INotificacionPublisher _notificaciones;
 
     public PortalClientesService(
@@ -49,6 +52,7 @@ public sealed class PortalClientesService
         PedidosService pedidos,
         PagosService pagos,
         IPagoRepository pagosRepository,
+        IFacturaRepository facturas,
         INotificacionPublisher notificaciones)
     {
         _clientes = clientes;
@@ -57,6 +61,7 @@ public sealed class PortalClientesService
         _pedidos = pedidos;
         _pagos = pagos;
         _pagosRepository = pagosRepository;
+        _facturas = facturas;
         _notificaciones = notificaciones;
     }
 
@@ -359,6 +364,32 @@ public sealed class PortalClientesService
         }
 
         return await _pagos.GetOrderPaymentsAsync(id, cancellationToken);
+    }
+
+    /// <summary>
+    /// Factura emitida de un pedido propio (404 si el pedido es ajeno o
+    /// todavía no tiene factura). El cliente puede descargar el PDF sin
+    /// permisos administrativos (FACTURAS_VIEW).
+    /// </summary>
+    public async Task<Result<FacturaDto>> GetOrderInvoiceAsync(
+        string? firebaseUid,
+        int id,
+        CancellationToken cancellationToken = default)
+    {
+        var propio = await GetOrderAsync(firebaseUid, id, cancellationToken);
+        if (propio.IsFailure)
+        {
+            return propio.Error;
+        }
+
+        var factura = await _facturas.GetByPedidoReadOnlyAsync(id, cancellationToken);
+        if (factura is null)
+        {
+            return Error.NotFound(
+                $"El pedido {id} todavía no tiene una factura emitida.");
+        }
+
+        return FacturaDto.From(factura);
     }
 
     /// <summary>Listado paginado de los pagos del propio cliente.</summary>

@@ -50,6 +50,16 @@ export function createFactura(input: CreateFacturaInput): Promise<FacturaItem> {
 }
 
 /**
+ * Reenvía al cliente la notificación de una factura ya emitida
+ * (POST /api/v1/facturas/{id}/notify). Requiere FACTURAS_VIEW.
+ */
+export function notifyFactura(id: number): Promise<FacturaItem> {
+  return apiRequest<FacturaItem>(`/api/v1/facturas/${id}/notify`, {
+    method: 'POST',
+  });
+}
+
+/**
  * Descarga el PDF de una factura simulada (GET /api/v1/facturas/{id}/pdf).
  * Requiere FACTURAS_VIEW.
  */

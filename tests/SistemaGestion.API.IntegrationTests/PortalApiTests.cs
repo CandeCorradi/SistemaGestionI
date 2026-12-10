@@ -58,6 +58,8 @@ public sealed class PortalApiTests : IClassFixture<PortalApiTests.Factory>
                 services.AddSingleton<IPagoRepository>(
                     new FakePagoRepository(usuarios, pedidos));
                 services.AddSingleton<IProductoRepository>(new FakeProductoRepository());
+                services.AddSingleton<IFacturaRepository>(
+                    new FakeFacturaRepository(usuarios, pedidos));
                 services.AddSingleton<INotificacionRepository>(new FakeNotificacionRepository());
             });
         }
@@ -84,6 +86,9 @@ public sealed class PortalApiTests : IClassFixture<PortalApiTests.Factory>
 
     private FakePagoRepository Pagos
         => (FakePagoRepository)_factory.Services.GetRequiredService<IPagoRepository>();
+
+    private FakeFacturaRepository Facturas
+        => (FakeFacturaRepository)_factory.Services.GetRequiredService<IFacturaRepository>();
 
     /// <summary>
     /// Crea un cliente vinculado a un token único (aislamiento entre tests:
@@ -143,6 +148,17 @@ public sealed class PortalApiTests : IClassFixture<PortalApiTests.Factory>
             referencia: null, notas: null, usuarioId: null);
         await Pagos.AddAsync(pago);
         return pago;
+    }
+
+    private async Task<Factura> SeedInvoiceAsync(Pedido pedido)
+    {
+        var factura = Factura.Crear(
+            pedido.Id, pedido.ClienteId, "Portal Cliente", pedido.Total,
+            DateTime.UtcNow, usuarioId: null, notas: null);
+        await Facturas.AddAsync(factura);
+        factura.AsignarDocumento($"SIM-{factura.Id:000000}", esSimulada: true);
+        await Facturas.SaveChangesAsync();
+        return factura;
     }
 
     // ------------------------------------------------------------------
@@ -510,6 +526,71 @@ public sealed class PortalApiTests : IClassFixture<PortalApiTests.Factory>
         var response = await _client.SendAsync(request);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    // ------------------------------------------------------------------
+    // Factura del pedido (Customer Isolation)
+    // ------------------------------------------------------------------
+
+    [Fact]
+    public async Task Orders_Invoice_OwnOrder_ReturnsInvoice()
+    {
+        var (token, cliente) = SeedLinkedCliente();
+        var pedido = await SeedOrderAsync(cliente.Id, total: 300m);
+        var factura = await SeedInvoiceAsync(pedido);
+
+        var request = AuthenticatedRequest(
+            HttpMethod.Get, $"/api/v1/my/orders/{pedido.Id}/invoice", token);
+        var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(factura.Numero, body.RootElement.GetProperty("number").GetString());
+        Assert.Equal(300m, body.RootElement.GetProperty("total").GetDecimal());
+        Assert.True(body.RootElement.GetProperty("isSimulated").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Orders_Invoice_WithoutInvoice_ReturnsNotFound()
+    {
+        var (token, cliente) = SeedLinkedCliente();
+        var pedido = await SeedOrderAsync(cliente.Id);
+
+        var request = AuthenticatedRequest(
+            HttpMethod.Get, $"/api/v1/my/orders/{pedido.Id}/invoice", token);
+        var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Orders_Invoice_ForeignOrder_ReturnsNotFound()
+    {
+        var (token, _) = SeedLinkedCliente();
+        var (_, ajeno) = SeedLinkedCliente();
+        var ajenoPedido = await SeedOrderAsync(ajeno.Id);
+        await SeedInvoiceAsync(ajenoPedido);
+
+        var request = AuthenticatedRequest(
+            HttpMethod.Get, $"/api/v1/my/orders/{ajenoPedido.Id}/invoice", token);
+        var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Orders_InvoicePdf_OwnOrder_ReturnsPdf()
+    {
+        var (token, cliente) = SeedLinkedCliente();
+        var pedido = await SeedOrderAsync(cliente.Id, total: 300m);
+        await SeedInvoiceAsync(pedido);
+
+        var request = AuthenticatedRequest(
+            HttpMethod.Get, $"/api/v1/my/orders/{pedido.Id}/invoice/pdf", token);
+        var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/pdf", response.Content.Headers.ContentType?.MediaType);
     }
 
     // ------------------------------------------------------------------

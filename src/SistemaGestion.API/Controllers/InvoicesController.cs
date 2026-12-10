@@ -116,6 +116,25 @@ public class InvoicesController : ControllerBase
         return ToHttpResult(result, Ok);
     }
 
+    /// <summary>
+    /// Reenvía al cliente la notificación de una factura ya emitida.
+    /// La emisión ya notifica automáticamente; este endpoint permite
+    /// insistir con facturas previas (FACTURAS_VIEW).
+    /// </summary>
+    [HttpPost("facturas/{id:int}/notify")]
+    [RequirePermission(Permisos.FacturasView)]
+    [ProducesResponseType(typeof(FacturaDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Notify(
+        int id,
+        CancellationToken cancellationToken)
+    {
+        var result = await _facturasService.NotifyAsync(id, cancellationToken);
+
+        return ToHttpResult(result, Ok);
+    }
+
     private IActionResult ToHttpResult<T>(Result<T> result, Func<T, IActionResult> onSuccess)
     {
         if (result.IsSuccess)

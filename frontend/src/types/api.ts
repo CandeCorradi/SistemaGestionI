@@ -593,7 +593,7 @@ export interface CreateFacturaInput {
 /* ------------------------------------------------------------------ */
 
 /** Tipos de evento de notificación; serializado como número. */
-export type TipoNotificacion = 0 | 1 | 2 | 3 | 4 | 5;
+export type TipoNotificacion = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
 export const TIPO_NOTIFICACION_LABELS: Record<TipoNotificacion, string> = {
   0: 'Presupuesto enviado',
@@ -602,6 +602,7 @@ export const TIPO_NOTIFICACION_LABELS: Record<TipoNotificacion, string> = {
   3: 'Pago registrado',
   4: 'Pedido listo',
   5: 'Solicitud de presupuesto',
+  6: 'Factura emitida',
 };
 
 /** Fila de notificación propia (GET /api/v1/notifications). */

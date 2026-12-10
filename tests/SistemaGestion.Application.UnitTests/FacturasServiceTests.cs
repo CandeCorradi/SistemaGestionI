@@ -33,7 +33,8 @@ public sealed class FacturasServiceTests
         var clock = new FakeClock();
 
         var service = new FacturasService(
-            facturas, pedidos, usuarios, new SimulatedBillingService(), clock);
+            facturas, pedidos, usuarios, new SimulatedBillingService(), clock,
+            new FakeNotificacionPublisher());
         return (service, pedidos, facturas, usuarios, clock);
     }
 
@@ -70,6 +71,68 @@ public sealed class FacturasServiceTests
         Assert.Equal(clock.UtcNow, guardada.FechaEmision);
         Assert.Equal(500m, guardada.Total);
         Assert.NotNull(guardada.UsuarioId);
+    }
+
+    [Fact]
+    public async Task Create_PublishesFacturaEmitidaNotificationToClient_Br092()
+    {
+        var pedidos = new FakePedidoRepository();
+        var usuarios = new FakeUsuarioRepository();
+        var facturas = new FakeFacturaRepository(usuarios);
+        usuarios.Seed(Uid, "Ana", "García");
+        var notificaciones = new FakeNotificacionPublisher();
+        var service = new FacturasService(
+            facturas, pedidos, usuarios, new SimulatedBillingService(),
+            new FakeClock(), notificaciones);
+        var cliente = pedidos.SeedCliente("cliente-factura@test.com");
+        var pedido = pedidos.Seed(cliente, 500m, EstadoPedido.Entregado);
+
+        var result = await service.CreateAsync(
+            Uid, new CreateFacturaDto(pedido.Id, null));
+
+        Assert.True(result.IsSuccess);
+        var draft = Assert.Single(notificaciones.Publicados);
+        Assert.Equal(TipoNotificacion.FacturaEmitida, draft.Tipo);
+        Assert.Equal(cliente.Id, draft.ClienteId);
+        Assert.Equal("Pedido", draft.EntidadTipo);
+        Assert.Equal(pedido.Id, draft.EntidadId);
+        Assert.Contains(result.Value.Number, draft.Mensaje);
+    }
+
+    [Fact]
+    public async Task Notify_ExistingInvoice_PublishesFacturaEmitidaAgain()
+    {
+        var pedidos = new FakePedidoRepository();
+        var usuarios = new FakeUsuarioRepository();
+        var facturas = new FakeFacturaRepository(usuarios);
+        usuarios.Seed(Uid, "Ana", "García");
+        var notificaciones = new FakeNotificacionPublisher();
+        var service = new FacturasService(
+            facturas, pedidos, usuarios, new SimulatedBillingService(),
+            new FakeClock(), notificaciones);
+        var cliente = pedidos.SeedCliente("reenvio-factura@test.com");
+        var pedido = pedidos.Seed(cliente, 300m, EstadoPedido.Entregado);
+        var creada = await service.CreateAsync(Uid, new CreateFacturaDto(pedido.Id, null));
+        Assert.True(creada.IsSuccess);
+        notificaciones.Publicados.Clear();
+
+        var result = await service.NotifyAsync(creada.Value.Id);
+
+        Assert.True(result.IsSuccess);
+        var draft = Assert.Single(notificaciones.Publicados);
+        Assert.Equal(TipoNotificacion.FacturaEmitida, draft.Tipo);
+        Assert.Equal(pedido.Id, draft.EntidadId);
+    }
+
+    [Fact]
+    public async Task Notify_UnknownInvoice_ReturnsNotFound()
+    {
+        var (service, _, _, _, _) = CreateService();
+
+        var result = await service.NotifyAsync(999);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("NotFound.Error", result.Error.Code);
     }
 
     [Fact]
@@ -523,6 +586,14 @@ public sealed class FacturasServiceTests
             int id, CancellationToken cancellationToken = default)
         {
             var factura = _facturas.FirstOrDefault(f => f.Id == id);
+            Attach(factura);
+            return Task.FromResult(factura);
+        }
+
+        public Task<Factura?> GetByPedidoReadOnlyAsync(
+            int pedidoId, CancellationToken cancellationToken = default)
+        {
+            var factura = _facturas.FirstOrDefault(f => f.PedidoId == pedidoId);
             Attach(factura);
             return Task.FromResult(factura);
         }

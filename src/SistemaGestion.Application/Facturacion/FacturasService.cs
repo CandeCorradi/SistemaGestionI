@@ -33,18 +33,22 @@ public sealed class FacturasService
 
     private readonly ITimeProvider _clock;
 
+    private readonly INotificacionPublisher _notificaciones;
+
     public FacturasService(
         IFacturaRepository facturas,
         IPedidoRepository pedidos,
         IUsuarioRepository usuarios,
         IBillingService billing,
-        ITimeProvider clock)
+        ITimeProvider clock,
+        INotificacionPublisher notificaciones)
     {
         _facturas = facturas;
         _pedidos = pedidos;
         _usuarios = usuarios;
         _billing = billing;
         _clock = clock;
+        _notificaciones = notificaciones;
     }
 
     /// <summary>
@@ -129,8 +133,53 @@ public sealed class FacturasService
             return Error.Validation(ex.Message);
         }
 
+        // Aviso al cliente en su portal (BR-092). Best-effort: no rompe la
+        // emisión si el cliente no tiene usuario vinculado o falla el aviso.
+        await PublicarFacturaEmitidaAsync(factura, cancellationToken);
+
         return FacturaDto.From(factura, usuario);
     }
+
+    /// <summary>
+    /// Reenvía al cliente la notificación de una factura ya emitida
+    /// (útil para facturas previas o para insistir con el aviso). El
+    /// cliente la descarga desde el detalle de su pedido en el portal.
+    /// </summary>
+    public async Task<Result<FacturaDto>> NotifyAsync(
+        int id,
+        CancellationToken cancellationToken = default)
+    {
+        if (id <= 0)
+        {
+            return Error.Validation("La factura indicada no es válida.");
+        }
+
+        var factura = await _facturas.GetByIdReadOnlyAsync(id, cancellationToken);
+        if (factura is null)
+        {
+            return Error.NotFound($"La factura {id} no existe.");
+        }
+
+        await PublicarFacturaEmitidaAsync(factura, cancellationToken);
+
+        return FacturaDto.From(factura);
+    }
+
+    private Task PublicarFacturaEmitidaAsync(
+        Factura factura,
+        CancellationToken cancellationToken)
+        => _notificaciones.PublicarAsync(
+            new NotificacionDraft(
+                Tipo: TipoNotificacion.FacturaEmitida,
+                Titulo: "Factura emitida",
+                Mensaje:
+                    $"Se emitió la factura {factura.Numero} del pedido "
+                    + $"#{factura.PedidoId} por {factura.Total:0.00}. "
+                    + "Ya podés descargarla desde el detalle de tu pedido.",
+                ClienteId: factura.ClienteId,
+                EntidadTipo: "Pedido",
+                EntidadId: factura.PedidoId),
+            cancellationToken);
 
     /// <summary>Detalle de una factura por id (api-spec §17A).</summary>
     public async Task<Result<FacturaDto>> GetByIdAsync(

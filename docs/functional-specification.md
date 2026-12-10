@@ -774,6 +774,7 @@ Examples:
 - order created;
 - order status changed;
 - payment registered;
+- invoice issued;
 - order ready;
 - relevant administrative events.
 
@@ -834,9 +835,13 @@ Implemented behavior (BR-130/BR-131):
   never presented as an authorized fiscal invoice;
 - PDF download (`GET /api/v1/facturas/{id}/pdf`) generated from the frozen
   snapshot and explicitly marked as simulated;
-- distribution is manual: the user downloads the PDF and sends it through
-  their own email client. No external email provider is involved in this
-  phase.
+- on emission, the customer receives an in-app notification
+  (`FacturaEmitida`, BR-092) that opens the order detail in the portal,
+  where the invoice PDF can be downloaded
+  (`GET /api/v1/my/orders/{id}/invoice/pdf`, ownership enforced);
+- distribution can still be manual: the user downloads the PDF and sends
+  it through their own email client. No external email provider is
+  involved in this phase.
 
 ---
 
@@ -937,8 +942,10 @@ The client dashboard MUST provide:
   (`POST /api/v1/my/quotes/{id}/accept`), which creates the order
   atomically (BR-064/BR-065);
 - **Pedidos** (`/portal/pedidos`): paginated list and detail with
-  state-history tracking (BR-075), production/delivery dates and
-  per-order payments with backend-computed balance (BR-083);
+  state-history tracking (BR-075), production/delivery dates,
+  per-order payments with backend-computed balance (BR-083) and, when
+  the order has an invoice, its number, total, status and PDF download
+  (`GET /api/v1/my/orders/{id}/invoice/pdf`);
 - **Pagos** (`/portal/pagos`): own payment history and account
   summary;
 - **Notificaciones** (`/portal/notificaciones`): own notifications

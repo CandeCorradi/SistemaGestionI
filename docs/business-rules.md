@@ -478,6 +478,7 @@ The system SHOULD generate notifications for:
 - order created;
 - order status changed;
 - payment registered;
+- invoice issued;
 - order ready.
 
 ---

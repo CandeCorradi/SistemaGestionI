@@ -10,6 +10,7 @@ using SistemaGestion.API;
 using SistemaGestion.API.IntegrationTests.Fakes;
 using SistemaGestion.Application.Abstractions;
 using SistemaGestion.Domain.Authorization;
+using SistemaGestion.Domain.Enums;
 using Xunit;
 
 namespace SistemaGestion.API.IntegrationTests;
@@ -76,6 +77,8 @@ public sealed class InvoicesApiTests : IClassFixture<InvoicesApiTests.Factory>
 
                 services.AddSingleton<IFacturaRepository>(
                     new FakeFacturaRepository(usuarios, pedidos));
+                services.AddSingleton<INotificacionPublisher>(
+                    new FakeNotificacionPublisher());
             });
         }
     }
@@ -92,6 +95,13 @@ public sealed class InvoicesApiTests : IClassFixture<InvoicesApiTests.Factory>
 
     private FakeClienteRepository Clientes
         => (FakeClienteRepository)_factory.Services.GetRequiredService<IClienteRepository>();
+
+    private FakeFacturaRepository Facturas
+        => (FakeFacturaRepository)_factory.Services.GetRequiredService<IFacturaRepository>();
+
+    private FakeNotificacionPublisher Notificaciones
+        => (FakeNotificacionPublisher)_factory.Services
+            .GetRequiredService<INotificacionPublisher>();
 
     private HttpRequestMessage AuthenticatedRequest(HttpMethod method, string url, string token = AdminToken)
     {
@@ -253,6 +263,51 @@ public sealed class InvoicesApiTests : IClassFixture<InvoicesApiTests.Factory>
         Assert.StartsWith("SIM-", factura.GetProperty("number").GetString());
         Assert.Equal(
             DateTimeKind.Utc, factura.GetProperty("issueDate").GetDateTime().Kind);
+    }
+
+    [Fact]
+    public async Task Create_PublishesInvoiceNotificationToCustomer_Br092()
+    {
+        var orderId = await SeedDeliveredOrderAsync();
+        Notificaciones.Publicados.Clear();
+
+        var response = await PostInvoiceAsync(orderId);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var draft = Assert.Single(Notificaciones.Publicados);
+        Assert.Equal(TipoNotificacion.FacturaEmitida, draft.Tipo);
+        Assert.Equal("Pedido", draft.EntidadTipo);
+        Assert.Equal(orderId, draft.EntidadId);
+        Assert.True(draft.ClienteId > 0);
+    }
+
+    [Fact]
+    public async Task Notify_ExistingInvoice_PublishesAgainAndReturnsInvoice()
+    {
+        var orderId = await SeedDeliveredOrderAsync();
+        var created = await PostInvoiceAsync(orderId);
+        var createdBody = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        var invoiceId = createdBody.RootElement.GetProperty("id").GetInt32();
+        Notificaciones.Publicados.Clear();
+
+        var request = AuthenticatedRequest(
+            HttpMethod.Post, $"/api/v1/facturas/{invoiceId}/notify");
+        var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var draft = Assert.Single(Notificaciones.Publicados);
+        Assert.Equal(TipoNotificacion.FacturaEmitida, draft.Tipo);
+        Assert.Equal(orderId, draft.EntidadId);
+    }
+
+    [Fact]
+    public async Task Notify_UnknownInvoice_ReturnsNotFound()
+    {
+        var request = AuthenticatedRequest(
+            HttpMethod.Post, "/api/v1/facturas/9999/notify");
+        var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]

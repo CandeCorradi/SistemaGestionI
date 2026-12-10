@@ -69,6 +69,16 @@ public sealed class FacturaRepository : IFacturaRepository
             .Include(f => f.Usuario)
             .FirstOrDefaultAsync(f => f.Id == id, cancellationToken);
 
+    public async Task<Factura?> GetByPedidoReadOnlyAsync(
+        int pedidoId,
+        CancellationToken cancellationToken = default)
+        => await _context.Facturas
+            .AsNoTracking()
+            .Include(f => f.Pedido)
+                .ThenInclude(p => p!.Cliente)
+            .Include(f => f.Usuario)
+            .FirstOrDefaultAsync(f => f.PedidoId == pedidoId, cancellationToken);
+
     public async Task<PagedResult<Factura>> GetPagedAsync(
         int page,
         int pageSize,

@@ -784,7 +784,8 @@ Users MUST be able to identify unread notifications.
 When a notification references a quote or an order, selecting it MUST open
 the related resource: the administrative detail modal (quotes/orders) for
 the team, or the portal detail page for the customer. Opening a notification
-also marks it as read.
+also marks it as read. A `PresupuestoSolicitado` notification opens the
+draft quote editor directly so the team can price the request.
 
 ---
 
@@ -951,9 +952,11 @@ The client dashboard MUST provide:
 - **Catalog access**: delivered together with the catalog/showroom
   phase (AGENTS.md §69). The catalog detail's **Solicitar presupuesto**
   action opens the portal request prefilled with the selected furniture's
-  name, category, material, finish, color, dimensions and catalog id.
-  The customer can edit the description and quantity; the request line
-  remains unpriced for the team to quote.
+  name, general description, category, material, finish, color,
+  dimensions, catalog id and reference price. The customer can edit the
+  description and quantity; the request line remains unpriced for the
+  team to quote. The team can open the request from its notification and
+  edit the draft to assign prices before sending it to the customer.
 
 The customer MUST NOT see or modify internal data (prices under
 revision, stock, users, suppliers, permissions) nor access other

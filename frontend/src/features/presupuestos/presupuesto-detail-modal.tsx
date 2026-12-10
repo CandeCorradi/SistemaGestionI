@@ -31,9 +31,17 @@ interface PresupuestoDetailModalProps {
   onClose: () => void;
   /** Se dispara después de una transición exitosa (para recargar la lista). */
   onChanged: () => void;
+  /** Abre el formulario de edición (sólo disponible en borrador). */
+  onEdit?: (quote: Quote) => void;
 }
 
-export function PresupuestoDetailModal({ open, quoteId, onClose, onChanged }: PresupuestoDetailModalProps) {
+export function PresupuestoDetailModal({
+  open,
+  quoteId,
+  onClose,
+  onChanged,
+  onEdit,
+}: PresupuestoDetailModalProps) {
   const { can } = useAuth();
 
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -102,6 +110,16 @@ export function PresupuestoDetailModal({ open, quoteId, onClose, onChanged }: Pr
           <AppButton variant="secondary" onClick={onClose} disabled={acting}>
             Cerrar
           </AppButton>
+          {onEdit && quote?.status === 0 && puedeEditar ? (
+            <AppButton
+              variant="outline-primary"
+              icon={<i className="bi bi-pencil me-1" aria-hidden="true" />}
+              onClick={() => quote && onEdit(quote)}
+              disabled={acting}
+            >
+              Editar
+            </AppButton>
+          ) : null}
           {puedeEnviar ? (
             <AppButton
               loading={acting}
@@ -155,6 +173,15 @@ export function PresupuestoDetailModal({ open, quoteId, onClose, onChanged }: Pr
           {actionError ? (
             <AppAlert variant="danger" onClose={() => setActionError(null)}>
               {actionError}
+            </AppAlert>
+          ) : null}
+
+          {quote.status === 0 &&
+          quote.items.length > 0 &&
+          quote.items.every((item) => item.unitPrice === 0) ? (
+            <AppAlert variant="info" title="Solicitud pendiente de cotización">
+              Todavía no tiene precios asignados. Usá <strong>Editar</strong> para cotizar
+              cada ítem y después enviá la propuesta al cliente.
             </AppAlert>
           ) : null}
 
@@ -218,7 +245,7 @@ export function PresupuestoDetailModal({ open, quoteId, onClose, onChanged }: Pr
               <tbody>
                 {quote.items.map((item) => (
                   <tr key={item.id}>
-                    <td>
+                    <td style={{ whiteSpace: 'pre-line' }}>
                       {item.description}
                       {item.productId !== null ? (
                         <span className="badge text-bg-light border ms-2 small">Catálogo</span>

@@ -12,7 +12,7 @@ import { ApiError } from '@/services/api-client';
 import { createQuote, updateQuote } from '@/services/presupuestos';
 import { listClientes } from '@/services/clientes';
 import { listProductos } from '@/services/productos';
-import { formatMoney } from '@/lib/format';
+import { formatMoney, parseDecimalInput } from '@/lib/format';
 import type {
   ClienteList,
   CreateQuoteItemInput,
@@ -60,9 +60,22 @@ function lineFromQuote(item: Quote['items'][number]): LineState {
   };
 }
 
+/**
+ * Valor para el input de fecha de validez. El backend rechaza fechas
+ * pasadas al editar, así que un borrador vencido se muestra sin fecha.
+ */
+function expirationInputValue(quote: Quote | null): string {
+  if (!quote?.expirationDate) {
+    return '';
+  }
+  const value = quote.expirationDate.slice(0, 10);
+  const today = new Date().toISOString().slice(0, 10);
+  return value >= today ? value : '';
+}
+
 export function PresupuestoFormModal({ open, quote, onClose, onSaved }: PresupuestoFormModalProps) {
   const [customerId, setCustomerId] = useState(quote ? String(quote.customerId) : '');
-  const [expirationDate, setExpirationDate] = useState('');
+  const [expirationDate, setExpirationDate] = useState(expirationInputValue(quote));
   const [notes, setNotes] = useState(quote?.notes ?? '');
   const [conditions, setConditions] = useState(quote?.conditions ?? '');
   const [lines, setLines] = useState<LineState[]>(() =>
@@ -104,11 +117,11 @@ export function PresupuestoFormModal({ open, quote, onClose, onSaved }: Presupue
     let discount = 0;
     for (const line of lines) {
       const quantity = Number(line.quantity);
-      const price = Number(line.unitPrice);
-      const lineDiscount = Number(line.discount || 0);
+      const price = parseDecimalInput(line.unitPrice);
+      const lineDiscount = line.discount.trim() === '' ? 0 : parseDecimalInput(line.discount);
       if (!Number.isNaN(quantity) && !Number.isNaN(price) && quantity > 0 && price >= 0) {
         subtotal += quantity * price;
-        discount += Math.max(lineDiscount, 0);
+        discount += Math.max(Number.isNaN(lineDiscount) ? 0 : lineDiscount, 0);
       }
     }
     return { subtotal, discount, total: subtotal - discount };
@@ -169,8 +182,8 @@ export function PresupuestoFormModal({ open, quote, onClose, onSaved }: Presupue
     for (const line of lines) {
       const errors: Partial<Record<keyof LineState, string>> = {};
       const quantity = Number(line.quantity);
-      const price = Number(line.unitPrice);
-      const discount = Number(line.discount || 0);
+      const price = parseDecimalInput(line.unitPrice);
+      const discount = line.discount.trim() === '' ? 0 : parseDecimalInput(line.discount);
 
       if (line.quantity.trim() === '' || Number.isNaN(quantity) || !Number.isInteger(quantity) || quantity <= 0) {
         errors.quantity = 'Cantidad entera mayor que cero.';
@@ -215,8 +228,8 @@ export function PresupuestoFormModal({ open, quote, onClose, onSaved }: Presupue
       productId: line.productId ? Number(line.productId) : null,
       description: line.productId ? null : line.description.trim(),
       quantity: Number(line.quantity),
-      unitPrice: line.productId ? null : Number(line.unitPrice),
-      discount: line.discount ? Number(line.discount) : null,
+      unitPrice: line.productId ? null : parseDecimalInput(line.unitPrice),
+      discount: line.discount.trim() === '' ? null : parseDecimalInput(line.discount),
     }));
 
     setSubmitting(true);
@@ -348,10 +361,12 @@ export function PresupuestoFormModal({ open, quote, onClose, onSaved }: Presupue
               {lines.map((line) => {
                 const errors = lineErrors[line.key] ?? {};
                 const quantity = Number(line.quantity);
-                const price = Number(line.unitPrice);
+                const price = parseDecimalInput(line.unitPrice);
+                const lineDiscount =
+                  line.discount.trim() === '' ? 0 : parseDecimalInput(line.discount);
                 const rowSubtotal =
                   !Number.isNaN(quantity) && !Number.isNaN(price) && quantity > 0
-                    ? quantity * price - Number(line.discount || 0)
+                    ? quantity * price - (Number.isNaN(lineDiscount) ? 0 : lineDiscount)
                     : null;
 
                 return (
@@ -372,7 +387,8 @@ export function PresupuestoFormModal({ open, quote, onClose, onSaved }: Presupue
                       </select>
                     </td>
                     <td>
-                      <input
+                      <textarea
+                        rows={2}
                         className={`form-control form-control-sm ${errors.description ? 'is-invalid' : ''}`}
                         value={line.description}
                         placeholder={line.productId ? 'Tomado del producto' : 'Descripción'}
@@ -400,13 +416,12 @@ export function PresupuestoFormModal({ open, quote, onClose, onSaved }: Presupue
                     </td>
                     <td>
                       <input
-                        type="number"
-                        min={0}
-                        step="0.01"
+                        type="text"
+                        inputMode="decimal"
                         className={`form-control form-control-sm ${errors.unitPrice ? 'is-invalid' : ''}`}
                         value={line.unitPrice}
                         disabled={Boolean(line.productId)}
-                        placeholder={line.productId ? '—' : '0,00'}
+                        placeholder={line.productId ? '—' : '105.750,50'}
                         aria-label="Precio unitario"
                         onChange={(event) => updateLine(line.key, { unitPrice: event.target.value })}
                       />
@@ -416,9 +431,8 @@ export function PresupuestoFormModal({ open, quote, onClose, onSaved }: Presupue
                     </td>
                     <td>
                       <input
-                        type="number"
-                        min={0}
-                        step="0.01"
+                        type="text"
+                        inputMode="decimal"
                         className={`form-control form-control-sm ${errors.discount ? 'is-invalid' : ''}`}
                         value={line.discount}
                         placeholder="0"
@@ -504,9 +518,9 @@ export function PresupuestoFormModal({ open, quote, onClose, onSaved }: Presupue
         </div>
 
         <p className="small text-muted mb-0">
-          Los totales finales los calcula el backend (BR-062) y cada línea con producto congela el
-          precio vigente al guardar (BR-063): cambios futuros de precio no modifican este
-          presupuesto.
+          Los importes aceptan formato argentino (ej. <code>105.750,50</code>). Los totales finales
+          los calcula el backend (BR-062) y cada línea con producto congela el precio vigente al
+          guardar (BR-063): cambios futuros de precio no modifican este presupuesto.
         </p>
       </form>
     </Modal>

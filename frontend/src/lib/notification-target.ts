@@ -23,9 +23,12 @@ export function notificationHref(
 
   switch (entityType) {
     case 'Presupuesto':
-      return scope === 'admin'
-        ? `/presupuestos?quoteId=${entityId}`
-        : `/portal/presupuestos/${entityId}`;
+      if (scope === 'admin') {
+        // Las solicitudes del portal abren directamente la edición para cotizar.
+        const edit = item.type === 5 ? '&edit=1' : '';
+        return `/presupuestos?quoteId=${entityId}${edit}`;
+      }
+      return `/portal/presupuestos/${entityId}`;
     case 'Pedido':
       return scope === 'admin'
         ? `/pedidos?orderId=${entityId}`

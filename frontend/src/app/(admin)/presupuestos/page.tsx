@@ -64,19 +64,37 @@ export default function PresupuestosPage() {
   const [editError, setEditError] = useState<string | null>(null);
 
   // Enlace profundo desde una notificación: abre el detalle y limpia la URL.
+  // Las solicitudes del portal traen `edit=1`: si el presupuesto sigue en
+  // borrador se abre directamente el formulario para cotizarlo.
   useEffect(() => {
     const open = async () => {
-      const raw = new URLSearchParams(window.location.search).get('quoteId');
-      const id = Number(raw);
+      const params = new URLSearchParams(window.location.search);
+      const id = Number(params.get('quoteId'));
       if (!Number.isInteger(id) || id <= 0) {
         return;
       }
-      setDetailId(id);
+
+      const wantsEdit = params.get('edit') === '1';
       router.replace('/presupuestos', { scroll: false });
+
+      if (wantsEdit && can('PRESUPUESTOS_UPDATE')) {
+        try {
+          const quote = await getQuote(id);
+          if (quote.status === 0) {
+            setEditQuote(quote);
+            setEditOpen(true);
+            return;
+          }
+        } catch {
+          // Si falla la precarga, el detalle muestra el error de carga.
+        }
+      }
+
+      setDetailId(id);
     };
 
     void open();
-  }, [router]);
+  }, [router, can]);
 
   if (!can('PRESUPUESTOS_VIEW')) {
     return (
@@ -294,6 +312,12 @@ export default function PresupuestosPage() {
           quoteId={detailId}
           onClose={() => setDetailId(null)}
           onChanged={() => list.reload()}
+          onEdit={(quote) => {
+            setDetailId(null);
+            setEditQuote(quote);
+            setEditError(null);
+            setEditOpen(true);
+          }}
         />
       ) : null}
 

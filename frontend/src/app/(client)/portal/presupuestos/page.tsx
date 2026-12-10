@@ -38,6 +38,15 @@ const ESTADOS: EstadoPresupuesto[] = [0, 1, 2, 3, 4, 5];
 /** Descripción inicial de la solicitud a partir del mueble del catálogo. */
 function buildQuoteDescription(producto: CatalogoProducto): string {
   const lines = [producto.nombre];
+  lines.push(`Producto del catálogo #${producto.id}`);
+  lines.push(`Precio de referencia: ${formatMoney(producto.precio)}`);
+
+  const descripcion = producto.descripcion?.trim();
+  if (descripcion) {
+    lines.push(
+      `Descripción: ${descripcion.length > 140 ? `${descripcion.slice(0, 137)}...` : descripcion}`
+    );
+  }
   if (producto.categoria) {
     lines.push(`Categoría: ${producto.categoria}`);
   }
@@ -56,7 +65,6 @@ function buildQuoteDescription(producto: CatalogoProducto): string {
   if (producto.esPersonalizado) {
     lines.push('Pieza a medida');
   }
-  lines.push(`Producto del catálogo #${producto.id}`);
   return lines.join('\n').slice(0, 500);
 }
 
@@ -389,6 +397,9 @@ export default function PortalQuotesPage() {
               </div>
               <div className="small text-muted">
                 Producto del catálogo #{selectedProduct.id}
+              </div>
+              <div className="small text-muted">
+                Precio de referencia: {formatMoney(selectedProduct.precio)}
               </div>
             </div>
           </div>

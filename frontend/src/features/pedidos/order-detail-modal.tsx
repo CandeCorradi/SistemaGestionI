@@ -231,9 +231,13 @@ export function OrderDetailModal({ open, orderId, onClose, onChanged }: OrderDet
   const transicion = estado !== undefined ? SIGUIENTE[estado] : undefined;
   const puedeAvanzar = transicion !== undefined && puedeActualizar;
   const puedeAnularAccion =
-    estado !== undefined && CANCELABLES.includes(estado) && puedeAnular;
+    estado !== undefined &&
+    CANCELABLES.includes(estado) &&
+    puedeAnular &&
+    (payments?.totalPaid ?? 0) === 0;
   const esFinal = estado !== undefined && FINALES.includes(estado);
   const puedeEditarSeguimiento = estado !== undefined && !esFinal && puedeActualizar;
+  const tienePagos = (payments?.totalPaid ?? 0) > 0;
   const admitePagos =
     estado !== undefined && estado !== 5 && (payments?.balance ?? 0) > 0;
 
@@ -449,6 +453,13 @@ export function OrderDetailModal({ open, orderId, onClose, onChanged }: OrderDet
                   </div>
                 </div>
               </div>
+
+              {tienePagos && estado !== undefined && CANCELABLES.includes(estado) ? (
+                <AppAlert variant="warning" title="Pagos registrados">
+                  No se puede anular el pedido mientras tenga pagos registrados.
+                  Primero resolvé la devolución o anulación de los pagos.
+                </AppAlert>
+              ) : null}
 
               {puedeRegistrarPago && admitePagos ? (
                 <form onSubmit={submitPayment} className="mb-3">

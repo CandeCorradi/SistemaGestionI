@@ -10,6 +10,7 @@ using SistemaGestion.API;
 using SistemaGestion.API.IntegrationTests.Fakes;
 using SistemaGestion.Application.Abstractions;
 using SistemaGestion.Domain.Authorization;
+using SistemaGestion.Domain.Entities;
 using SistemaGestion.Domain.Enums;
 using Xunit;
 
@@ -80,6 +81,8 @@ public sealed class OrdersApiTests : IClassFixture<OrdersApiTests.Factory>
 
                 var pedidos = new FakePedidoRepository(usuarios);
                 services.AddSingleton<IPedidoRepository>(pedidos);
+                services.AddSingleton<IPagoRepository>(
+                    new FakePagoRepository(usuarios, pedidos));
                 services.AddSingleton<IPresupuestoRepository>(
                     new FakePresupuestoRepository(clientes, pedidos));
             });
@@ -98,6 +101,9 @@ public sealed class OrdersApiTests : IClassFixture<OrdersApiTests.Factory>
 
     private FakeClienteRepository Clientes
         => (FakeClienteRepository)_factory.Services.GetRequiredService<IClienteRepository>();
+
+    private FakePagoRepository Pagos
+        => (FakePagoRepository)_factory.Services.GetRequiredService<IPagoRepository>();
 
     private HttpRequestMessage AuthenticatedRequest(HttpMethod method, string url, string token = AdminToken)
     {
@@ -316,6 +322,35 @@ public sealed class OrdersApiTests : IClassFixture<OrdersApiTests.Factory>
 
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.Equal(5, body.RootElement.GetProperty("status").GetInt32());
+    }
+
+    [Fact]
+    public async Task Status_Cancel_WithRegisteredPayments_ReturnsConflict()
+    {
+        var orderId = await SeedAcceptedOrderAsync();
+        var pago = Pago.Crear(
+            orderId, 50m, DateTime.UtcNow, MetodoPago.Efectivo,
+            referencia: null, notas: null, usuarioId: null);
+        await Pagos.AddAsync(pago);
+
+        var request = AuthenticatedRequest(
+            HttpMethod.Post, $"/api/v1/orders/{orderId}/status", CancelToken);
+        request.Content = JsonContent.Create(new { status = 5, comment = "Se intentó anular" });
+
+        var response = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Contains(
+            "pagos registrados",
+            problem.RootElement.GetProperty("detail").GetString());
+
+        var get = AuthenticatedRequest(HttpMethod.Get, $"/api/v1/orders/{orderId}");
+        var getResponse = await _client.SendAsync(get);
+        var order = JsonDocument.Parse(await getResponse.Content.ReadAsStringAsync());
+        Assert.Equal(
+            (int)EstadoPedido.Pendiente,
+            order.RootElement.GetProperty("status").GetInt32());
     }
 
     [Fact]

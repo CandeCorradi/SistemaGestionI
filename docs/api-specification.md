@@ -2220,6 +2220,10 @@ status except `5` (Cancelado), which requires `PEDIDOS_CANCEL`
 (BR-003). The acting user is resolved from the Firebase token; the
 transition itself is validated by the domain (BR-072).
 
+Cancelling an order that has registered payments is rejected until those
+payments are resolved/annulled: the order remains in its current state and
+the API responds `409` (BR-082/BR-083).
+
 Request:
 
 ```json
@@ -2240,7 +2244,7 @@ Response: `200` with the updated order (`OrderDto`).
 | 401 | Missing/invalid token |
 | 403 | Missing `PEDIDOS_UPDATE`/`PEDIDOS_CANCEL` |
 | 404 | Unknown order, or unknown/inactive acting user |
-| 409 | Invalid transition (e.g. jump, terminal state) — BR-072/BR-074 |
+| 409 | Invalid transition (e.g. jump, terminal state) — BR-072/BR-074; or cancellation with registered payments |
 
 ---
 

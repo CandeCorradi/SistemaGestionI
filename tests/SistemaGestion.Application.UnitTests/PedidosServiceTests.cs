@@ -24,14 +24,27 @@ public sealed class PedidosServiceTests
         FakeClock Clock)
         CreateService()
     {
+        var (service, pedidos, usuarios, clock, _) = CreateServiceWithPagos();
+        return (service, pedidos, usuarios, clock);
+    }
+
+    private static (PedidosService Service,
+        FakePedidoRepository Pedidos,
+        FakeUsuarioRepository Usuarios,
+        FakeClock Clock,
+        FakePagoRepository Pagos)
+        CreateServiceWithPagos()
+    {
         var pedidos = new FakePedidoRepository();
         var usuarios = new FakeUsuarioRepository();
         usuarios.Seed(Uid, "Ana", "García");
         var clock = new FakeClock();
         var notificaciones = new FakeNotificacionPublisher();
+        var pagos = new FakePagoRepository();
 
-        var service = new PedidosService(pedidos, usuarios, clock, notificaciones);
-        return (service, pedidos, usuarios, clock);
+        var service = new PedidosService(
+            pedidos, pagos, usuarios, clock, notificaciones);
+        return (service, pedidos, usuarios, clock, pagos);
     }
 
     // ------------------------------------------------------------------
@@ -272,6 +285,24 @@ public sealed class PedidosServiceTests
     }
 
     [Fact]
+    public async Task ChangeStatus_CancelWithRegisteredPayments_ReturnsConflict()
+    {
+        var (service, pedidos, _, _, pagos) = CreateServiceWithPagos();
+        var cliente = pedidos.SeedCliente("cancel-pagos@test.com");
+        var pedido = pedidos.Seed(cliente, estadoInicial: EstadoPedido.Confirmado);
+        pagos.Seed(pedido.Id, 50m);
+
+        var result = await service.ChangeStatusAsync(
+            Uid, pedido.Id,
+            new ChangeOrderStatusDto(EstadoPedido.Cancelado, "Cliente anuló"));
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Conflict.Error", result.Error.Code);
+        Assert.Contains("pagos registrados", result.Error.Description);
+        Assert.Equal(EstadoPedido.Confirmado, pedido.Estado);
+    }
+
+    [Fact]
     public async Task ChangeStatus_CancelFromEntregado_ReturnsConflict_Br073()
     {
         var (service, pedidos, _, _) = CreateService();
@@ -458,7 +489,9 @@ public sealed class PedidosServiceTests
         usuarios.Seed(Uid, "Ana", "García");
         var clock = new FakeClock();
         var notificaciones = new FakeNotificacionPublisher();
-        var service = new PedidosService(pedidos, usuarios, clock, notificaciones);
+        var pagos = new FakePagoRepository();
+        var service = new PedidosService(
+            pedidos, pagos, usuarios, clock, notificaciones);
 
         var cliente = pedidos.SeedCliente("listo@test.com", "Luis", "Sosa");
         var pedido = pedidos.Seed(cliente);
@@ -722,5 +755,55 @@ public sealed class PedidosServiceTests
         /// <summary>La edición muta la referencia viva de la lista (no-op).</summary>
         public Task UpdateAsync(Pedido pedido, CancellationToken cancellationToken = default)
             => Task.CompletedTask;
+    }
+
+    private sealed class FakePagoRepository : IPagoRepository
+    {
+        private readonly List<Pago> _pagos = new();
+
+        private int _nextId = 1;
+
+        public Pago Seed(int pedidoId, decimal monto)
+        {
+            var pago = Pago.Crear(
+                pedidoId, monto, DateTime.UtcNow, MetodoPago.Efectivo,
+                referencia: null, notas: null, usuarioId: null);
+            pago.Id = _nextId++;
+            _pagos.Add(pago);
+            return pago;
+        }
+
+        public Task<decimal> GetTotalPagadoAsync(
+            int pedidoId, CancellationToken cancellationToken = default)
+            => Task.FromResult(_pagos
+                .Where(p => p.PedidoId == pedidoId)
+                .Sum(p => p.Monto));
+
+        public Task AddAsync(Pago pago, CancellationToken cancellationToken = default)
+        {
+            pago.Id = _nextId++;
+            _pagos.Add(pago);
+            return Task.CompletedTask;
+        }
+
+        public Task ExecuteSerializableAsync(
+            Func<CancellationToken, Task> operation,
+            CancellationToken cancellationToken = default)
+            => operation(cancellationToken);
+
+        public Task<IReadOnlyList<Pago>> GetByPedidoAsync(
+            int pedidoId, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<Pago>>(
+                _pagos.Where(p => p.PedidoId == pedidoId).ToList());
+
+        public Task<PagedResult<Pago>> GetPagedAsync(
+            int page, int pageSize, int? pedidoId, int? clienteId,
+            DateTime? dateFrom, DateTime? dateTo, string? search,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(new PagedResult<Pago>());
+
+        public Task<ClientePagosResumen> GetResumenClienteAsync(
+            int clienteId, CancellationToken cancellationToken = default)
+            => Task.FromResult(new ClientePagosResumen(0m, 0m));
     }
 }

@@ -711,6 +711,10 @@ Cancelled
 
 Actual transitions are defined in `business-rules.md`.
 
+Cancellation MUST be blocked while the order has registered payments. The
+payments are immutable historical records (BR-082) and must be resolved
+(refunded or formally annulled) before the order can be cancelled.
+
 ---
 
 # 16. Order History

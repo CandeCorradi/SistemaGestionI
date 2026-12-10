@@ -365,6 +365,10 @@ Completed
 
 Cancellation MAY occur from permitted states.
 
+Cancellation MUST be blocked while the order has registered payments.
+Payments are immutable historical records (BR-082); they must be resolved
+(refunded or formally annulled) before the order can be cancelled.
+
 ---
 
 ## BR-074 — Completed Orders

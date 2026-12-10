@@ -23,6 +23,8 @@ public sealed class PedidosService
 
     private readonly IPedidoRepository _pedidos;
 
+    private readonly IPagoRepository _pagos;
+
     private readonly IUsuarioRepository _usuarios;
 
     private readonly ITimeProvider _clock;
@@ -31,11 +33,13 @@ public sealed class PedidosService
 
     public PedidosService(
         IPedidoRepository pedidos,
+        IPagoRepository pagos,
         IUsuarioRepository usuarios,
         ITimeProvider clock,
         INotificacionPublisher notificaciones)
     {
         _pedidos = pedidos;
+        _pagos = pagos;
         _usuarios = usuarios;
         _clock = clock;
         _notificaciones = notificaciones;
@@ -151,6 +155,25 @@ public sealed class PedidosService
         if (usuario is null || !usuario.Activo)
         {
             return Error.NotFound("No hay usuario interno activo asociado al token.");
+        }
+
+        // Política de cancelación: un pedido con pagos registrados no puede
+        // anularse hasta resolver la devolución/anulación de esos pagos.
+        // Los pagos son inmutables (BR-082), por lo que no se borran acá.
+        if (dto.Status == EstadoPedido.Cancelado
+            && pedido.Estado is (EstadoPedido.Pendiente
+                or EstadoPedido.Confirmado
+                or EstadoPedido.EnProduccion
+                or EstadoPedido.Listo))
+        {
+            var totalPagado = await _pagos.GetTotalPagadoAsync(id, cancellationToken);
+            if (totalPagado > 0)
+            {
+                return Error.Conflict(
+                    $"No se puede cancelar el pedido #{id}: tiene pagos registrados "
+                    + $"por {totalPagado:0.00}. Resolvé la devolución o anulación "
+                    + "de los pagos antes de cancelarlo.");
+            }
         }
 
         var estadoAnterior = pedido.Estado;

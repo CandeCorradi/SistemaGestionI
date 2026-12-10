@@ -61,7 +61,7 @@ public sealed class PortalClientesServiceTests
             clientes,
             new ClientesService(clientes),
             new PresupuestosService(presupuestos, clientes, productos, clock, notificaciones),
-            new PedidosService(pedidos, usuarios, clock, notificaciones),
+            new PedidosService(pedidos, pagos, usuarios, clock, notificaciones),
             new PagosService(pagos, pedidos, usuarios, clock, notificaciones),
             pagos,
             facturas,

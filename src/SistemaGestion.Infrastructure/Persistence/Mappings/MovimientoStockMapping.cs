@@ -43,9 +43,18 @@ public sealed class MovimientoStockMapping : IEntityTypeConfiguration<Movimiento
             .HasForeignKey(m => m.CompraId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        // Reserva/liberación de stock por pedido. El índice único evita
+        // duplicar el mismo movimiento si una transición se reintenta.
+        builder.HasOne(m => m.Pedido)
+            .WithMany()
+            .HasForeignKey(m => m.PedidoId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(m => new { m.ProductoId, m.Fecha });
         builder.HasIndex(m => m.Fecha);
         builder.HasIndex(m => m.CompraId);
         builder.HasIndex(m => new { m.CompraId, m.ProductoId }).IsUnique();
+        builder.HasIndex(m => m.PedidoId);
+        builder.HasIndex(m => new { m.PedidoId, m.ProductoId, m.Tipo }).IsUnique();
     }
 }

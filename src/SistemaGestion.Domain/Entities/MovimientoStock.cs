@@ -35,6 +35,12 @@ public sealed class MovimientoStock : EntityBase
     /// </summary>
     public int? CompraId { get; private set; }
 
+    /// <summary>
+    /// Pedido que originó el movimiento (reserva al confirmar o liberación
+    /// al cancelar). Null en movimientos manuales o de compras.
+    /// </summary>
+    public int? PedidoId { get; private set; }
+
     /// <summary>Instante UTC del movimiento (AGENTS.md §17).</summary>
     public DateTime Fecha { get; private set; }
 
@@ -43,6 +49,8 @@ public sealed class MovimientoStock : EntityBase
     public Usuario? Usuario { get; private set; }
 
     public Compra? Compra { get; private set; }
+
+    public Pedido? Pedido { get; private set; }
 
     private MovimientoStock()
     {
@@ -75,7 +83,8 @@ public sealed class MovimientoStock : EntityBase
         DateTime fechaUtc,
         string? motivo = null,
         string? referencia = null,
-        int? compraId = null)
+        int? compraId = null,
+        int? pedidoId = null)
     {
         if (productoId <= 0)
         {
@@ -106,6 +115,11 @@ public sealed class MovimientoStock : EntityBase
             throw new ArgumentException("La compra indicada no es válida.", nameof(compraId));
         }
 
+        if (pedidoId is <= 0)
+        {
+            throw new ArgumentException("El pedido indicado no es válido.", nameof(pedidoId));
+        }
+
         var efecto = CalcularEfecto(tipo, cantidad);
         var stockPosterior = stockAnterior + efecto;
 
@@ -127,6 +141,7 @@ public sealed class MovimientoStock : EntityBase
             Referencia = Normalizar(referencia, 100),
             UsuarioId = usuarioId,
             CompraId = compraId,
+            PedidoId = pedidoId,
             Fecha = fechaUtc,
         };
     }

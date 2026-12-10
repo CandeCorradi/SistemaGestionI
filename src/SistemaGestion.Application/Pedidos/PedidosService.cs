@@ -25,6 +25,10 @@ public sealed class PedidosService
 
     private readonly IPagoRepository _pagos;
 
+    private readonly IInventarioRepository _inventario;
+
+    private readonly IUnitOfWork _unitOfWork;
+
     private readonly IUsuarioRepository _usuarios;
 
     private readonly ITimeProvider _clock;
@@ -34,12 +38,16 @@ public sealed class PedidosService
     public PedidosService(
         IPedidoRepository pedidos,
         IPagoRepository pagos,
+        IInventarioRepository inventario,
+        IUnitOfWork unitOfWork,
         IUsuarioRepository usuarios,
         ITimeProvider clock,
         INotificacionPublisher notificaciones)
     {
         _pedidos = pedidos;
         _pagos = pagos;
+        _inventario = inventario;
+        _unitOfWork = unitOfWork;
         _usuarios = usuarios;
         _clock = clock;
         _notificaciones = notificaciones;
@@ -178,6 +186,31 @@ public sealed class PedidosService
 
         var estadoAnterior = pedido.Estado;
 
+        // Integración ventas–stock: al confirmar se reserva el stock de las
+        // líneas con producto estándar; al cancelar un pedido confirmado se
+        // libera. La reserva ya descuenta StockActual, por lo que la entrega
+        // no vuelve a descontar (evita doble egreso).
+        Result<IReadOnlyList<MovimientoStock>> movimientos =
+            Result.Success<IReadOnlyList<MovimientoStock>>([]);
+
+        if (estadoAnterior == EstadoPedido.Pendiente
+            && dto.Status == EstadoPedido.Confirmado)
+        {
+            movimientos = await PrepararReservasAsync(pedido, usuario.Id, cancellationToken);
+        }
+        else if (dto.Status == EstadoPedido.Cancelado
+            && estadoAnterior is (EstadoPedido.Confirmado
+                or EstadoPedido.EnProduccion
+                or EstadoPedido.Listo))
+        {
+            movimientos = await PrepararLiberacionesAsync(pedido, usuario.Id, cancellationToken);
+        }
+
+        if (movimientos.IsFailure)
+        {
+            return movimientos.Error;
+        }
+
         try
         {
             pedido.TransicionarA(dto.Status, _clock.UtcNow);
@@ -195,7 +228,23 @@ public sealed class PedidosService
             usuarioId: usuario.Id,
             comentario: dto.Comment);
 
-        await _pedidos.UpdateWithHistoryAsync(pedido, historial, cancellationToken);
+        try
+        {
+            await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
+            {
+                if (movimientos.Value.Count > 0)
+                {
+                    await _inventario.ApplyMovementsAsync(movimientos.Value, innerCt);
+                }
+
+                await _pedidos.UpdateWithHistoryAsync(pedido, historial, innerCt);
+                return true;
+            }, cancellationToken);
+        }
+        catch (StockConflictException ex)
+        {
+            return Error.Conflict(ex.Message);
+        }
 
         var esListo = pedido.Estado == EstadoPedido.Listo;
         await _notificaciones.PublicarAsync(
@@ -212,6 +261,142 @@ public sealed class PedidosService
 
         return OrderDto.From(pedido);
     }
+
+    /// <summary>
+    /// Genera las reservas de stock para un pedido que pasa a Confirmado.
+    /// Se reservan las líneas con producto estándar (no personalizado) y se
+    /// agrupan por producto para registrar un único movimiento por SKU.
+    /// </summary>
+    private async Task<Result<IReadOnlyList<MovimientoStock>>> PrepararReservasAsync(
+        Pedido pedido,
+        int usuarioId,
+        CancellationToken cancellationToken)
+    {
+        var cantidades = ObtenerCantidadesPorProducto(pedido);
+        var movimientos = new List<MovimientoStock>();
+
+        foreach (var (productoId, cantidad) in cantidades.OrderBy(x => x.Key))
+        {
+            var producto = await _inventario.GetStockAsync(productoId, cancellationToken);
+            if (producto is null)
+            {
+                return Error.Conflict(
+                    $"El producto {productoId} del pedido ya no existe; " +
+                    "no se puede confirmar.");
+            }
+
+            // Los muebles a medida no consumen stock de producto terminado:
+            // sus materiales se controlan por otros movimientos.
+            if (producto.EsPersonalizado)
+            {
+                continue;
+            }
+
+            if (!producto.Activo)
+            {
+                return Error.Conflict(
+                    $"El producto '{producto.Nombre}' está desactivado; " +
+                    "no se puede confirmar el pedido.");
+            }
+
+            if (producto.StockActual < cantidad)
+            {
+                return Error.Conflict(
+                    $"Stock insuficiente para '{producto.Nombre}': " +
+                    $"disponible {producto.StockActual}, requerido {cantidad}. " +
+                    "Reponé el stock o ajustá el pedido antes de confirmarlo.");
+            }
+
+            try
+            {
+                movimientos.Add(MovimientoStock.Crear(
+                    productoId: producto.Id,
+                    tipo: TipoMovimientoStock.Reserva,
+                    cantidad: cantidad,
+                    stockAnterior: producto.StockActual,
+                    usuarioId: usuarioId,
+                    fechaUtc: _clock.UtcNow,
+                    motivo: $"Reserva por confirmación del pedido #{pedido.Id}",
+                    referencia: $"Pedido #{pedido.Id}",
+                    pedidoId: pedido.Id));
+            }
+            catch (ArgumentException ex)
+            {
+                return Error.Validation(ex.Message);
+            }
+        }
+
+        return Result.Success<IReadOnlyList<MovimientoStock>>(movimientos);
+    }
+
+    /// <summary>
+    /// Genera las liberaciones de stock al cancelar un pedido confirmado.
+    /// Sólo libera reservas que aún no tengan su liberación registrada.
+    /// </summary>
+    private async Task<Result<IReadOnlyList<MovimientoStock>>> PrepararLiberacionesAsync(
+        Pedido pedido,
+        int usuarioId,
+        CancellationToken cancellationToken)
+    {
+        var movimientosPedido = await _inventario.GetByPedidoAsync(
+            pedido.Id, cancellationToken);
+
+        var yaLiberados = movimientosPedido
+            .Where(m => m.Tipo == TipoMovimientoStock.Liberacion)
+            .Select(m => m.ProductoId)
+            .ToHashSet();
+
+        var movimientos = new List<MovimientoStock>();
+
+        foreach (var reserva in movimientosPedido
+            .Where(m => m.Tipo == TipoMovimientoStock.Reserva)
+            .OrderBy(m => m.ProductoId))
+        {
+            if (yaLiberados.Contains(reserva.ProductoId))
+            {
+                continue;
+            }
+
+            var producto = await _inventario.GetStockAsync(
+                reserva.ProductoId, cancellationToken);
+            if (producto is null)
+            {
+                return Error.Conflict(
+                    $"El producto {reserva.ProductoId} de la reserva ya no existe; " +
+                    "no se puede liberar el stock. Revisá el inventario.");
+            }
+
+            try
+            {
+                movimientos.Add(MovimientoStock.Crear(
+                    productoId: reserva.ProductoId,
+                    tipo: TipoMovimientoStock.Liberacion,
+                    cantidad: reserva.Cantidad,
+                    stockAnterior: producto.StockActual,
+                    usuarioId: usuarioId,
+                    fechaUtc: _clock.UtcNow,
+                    motivo: $"Liberación por cancelación del pedido #{pedido.Id}",
+                    referencia: $"Pedido #{pedido.Id}",
+                    pedidoId: pedido.Id));
+            }
+            catch (ArgumentException ex)
+            {
+                return Error.Validation(ex.Message);
+            }
+        }
+
+        return Result.Success<IReadOnlyList<MovimientoStock>>(movimientos);
+    }
+
+    private static IReadOnlyDictionary<int, int> ObtenerCantidadesPorProducto(
+        Pedido pedido)
+        => pedido.Presupuesto?.Detalles
+            .Where(d => d.ProductoId.HasValue)
+            .GroupBy(d => d.ProductoId!.Value)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Sum(d => d.Cantidad))
+            ?? new Dictionary<int, int>();
 
     private static string EtiquetaEstado(EstadoPedido estado) => estado switch
     {

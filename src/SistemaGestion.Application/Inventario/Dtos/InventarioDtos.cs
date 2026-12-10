@@ -111,6 +111,8 @@ public sealed class MovimientoStockDto
 
     public string? Referencia { get; init; }
 
+    public int? PedidoId { get; init; }
+
     public int? UsuarioId { get; init; }
 
     public string? UsuarioNombre { get; init; }
@@ -132,6 +134,7 @@ public sealed class MovimientoStockDto
             StockPosterior = movimiento.StockPosterior,
             Motivo = movimiento.Motivo,
             Referencia = movimiento.Referencia,
+            PedidoId = movimiento.PedidoId,
             UsuarioId = movimiento.UsuarioId,
             UsuarioNombre = usuarioNombre,
             Fecha = movimiento.Fecha,

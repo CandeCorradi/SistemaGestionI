@@ -232,6 +232,26 @@ The implementation MUST use appropriate database concurrency/transaction mechani
 
 ---
 
+## BR-054 — Sales Stock Integration
+
+Confirming an order MUST reserve stock for its standard product lines.
+
+The reservation MUST:
+
+- aggregate duplicate product lines into one movement per product;
+- use type `Reserva`;
+- record the originating order (`PedidoId`);
+- run in the same transaction as the order confirmation and history;
+- fail without partial changes when stock is insufficient or changed concurrently;
+- skip custom/made-to-measure products and free-text lines.
+
+Cancelling a confirmed order MUST create the matching `Liberacion`
+movements and restore the reserved stock in the same transaction as the
+cancellation. Delivery and invoicing MUST NOT create an additional stock
+movement, because the reservation already consumed the stock.
+
+---
+
 # 9. Quote Rules
 
 ## BR-060 — Quote Ownership

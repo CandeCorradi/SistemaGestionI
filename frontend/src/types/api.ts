@@ -308,6 +308,7 @@ export interface MovimientoStock {
   stockPosterior: number;
   motivo?: string | null;
   referencia?: string | null;
+  pedidoId?: number | null;
   usuarioId?: number | null;
   usuarioNombre?: string | null;
   fecha: string;

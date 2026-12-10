@@ -35,16 +35,30 @@ public sealed class PedidosServiceTests
         FakePagoRepository Pagos)
         CreateServiceWithPagos()
     {
+        var (service, pedidos, usuarios, clock, pagos, _) = CreateServiceWithStock();
+        return (service, pedidos, usuarios, clock, pagos);
+    }
+
+    private static (PedidosService Service,
+        FakePedidoRepository Pedidos,
+        FakeUsuarioRepository Usuarios,
+        FakeClock Clock,
+        FakePagoRepository Pagos,
+        FakeInventarioRepository Inventario)
+        CreateServiceWithStock()
+    {
         var pedidos = new FakePedidoRepository();
         var usuarios = new FakeUsuarioRepository();
         usuarios.Seed(Uid, "Ana", "García");
         var clock = new FakeClock();
         var notificaciones = new FakeNotificacionPublisher();
         var pagos = new FakePagoRepository();
+        var inventario = new FakeInventarioRepository();
 
         var service = new PedidosService(
-            pedidos, pagos, usuarios, clock, notificaciones);
-        return (service, pedidos, usuarios, clock, pagos);
+            pedidos, pagos, inventario, new FakeUnitOfWork(),
+            usuarios, clock, notificaciones);
+        return (service, pedidos, usuarios, clock, pagos, inventario);
     }
 
     // ------------------------------------------------------------------
@@ -285,6 +299,93 @@ public sealed class PedidosServiceTests
     }
 
     [Fact]
+    public async Task ChangeStatus_ConfirmOrder_ReservesStockOfStandardProducts()
+    {
+        var (service, pedidos, _, _, _, inventario) = CreateServiceWithStock();
+        var cliente = pedidos.SeedCliente("stock@test.com");
+        var producto = inventario.SeedProducto("Ropero", stockActual: 10);
+        var pedido = pedidos.SeedConProducto(cliente, producto, cantidad: 2);
+
+        var result = await service.ChangeStatusAsync(
+            Uid, pedido.Id, new ChangeOrderStatusDto(EstadoPedido.Confirmado, null));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(EstadoPedido.Confirmado, pedido.Estado);
+        Assert.Equal(8, producto.StockActual);
+        var movimiento = Assert.Single(inventario.Movimientos);
+        Assert.Equal(TipoMovimientoStock.Reserva, movimiento.Tipo);
+        Assert.Equal(pedido.Id, movimiento.PedidoId);
+        Assert.Equal(producto.Id, movimiento.ProductoId);
+        Assert.Equal(2, movimiento.Cantidad);
+        Assert.Equal(10, movimiento.StockAnterior);
+        Assert.Equal(8, movimiento.StockPosterior);
+    }
+
+    [Fact]
+    public async Task ChangeStatus_ConfirmOrderWithoutEnoughStock_ReturnsConflict()
+    {
+        var (service, pedidos, _, _, _, inventario) = CreateServiceWithStock();
+        var cliente = pedidos.SeedCliente("sin-stock@test.com");
+        var producto = inventario.SeedProducto("Ropero", stockActual: 1);
+        var pedido = pedidos.SeedConProducto(cliente, producto, cantidad: 2);
+
+        var result = await service.ChangeStatusAsync(
+            Uid, pedido.Id, new ChangeOrderStatusDto(EstadoPedido.Confirmado, null));
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Conflict.Error", result.Error.Code);
+        Assert.Contains("Stock insuficiente", result.Error.Description);
+        Assert.Equal(EstadoPedido.Pendiente, pedido.Estado);
+        Assert.Equal(1, producto.StockActual);
+        Assert.Empty(inventario.Movimientos);
+    }
+
+    [Fact]
+    public async Task ChangeStatus_CancelConfirmedOrder_ReleasesReservedStock()
+    {
+        var (service, pedidos, _, _, _, inventario) = CreateServiceWithStock();
+        var cliente = pedidos.SeedCliente("liberar@test.com");
+        var producto = inventario.SeedProducto("Ropero", stockActual: 10);
+        var pedido = pedidos.SeedConProducto(cliente, producto, cantidad: 3);
+
+        var confirm = await service.ChangeStatusAsync(
+            Uid, pedido.Id, new ChangeOrderStatusDto(EstadoPedido.Confirmado, null));
+        Assert.True(confirm.IsSuccess);
+
+        var cancel = await service.ChangeStatusAsync(
+            Uid, pedido.Id, new ChangeOrderStatusDto(EstadoPedido.Cancelado, "Cliente anuló"));
+
+        Assert.True(cancel.IsSuccess);
+        Assert.Equal(EstadoPedido.Cancelado, pedido.Estado);
+        Assert.Equal(10, producto.StockActual);
+        Assert.Equal(2, inventario.Movimientos.Count);
+        Assert.Contains(
+            inventario.Movimientos,
+            m => m.Tipo == TipoMovimientoStock.Reserva && m.Cantidad == 3);
+        Assert.Contains(
+            inventario.Movimientos,
+            m => m.Tipo == TipoMovimientoStock.Liberacion && m.Cantidad == 3);
+    }
+
+    [Fact]
+    public async Task ChangeStatus_ConfirmCustomProduct_DoesNotReserveStock()
+    {
+        var (service, pedidos, _, _, _, inventario) = CreateServiceWithStock();
+        var cliente = pedidos.SeedCliente("medida@test.com");
+        var producto = inventario.SeedProducto(
+            "Mueble a medida", stockActual: 0, esPersonalizado: true);
+        var pedido = pedidos.SeedConProducto(cliente, producto, cantidad: 1);
+
+        var result = await service.ChangeStatusAsync(
+            Uid, pedido.Id, new ChangeOrderStatusDto(EstadoPedido.Confirmado, null));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(EstadoPedido.Confirmado, pedido.Estado);
+        Assert.Empty(inventario.Movimientos);
+        Assert.Equal(0, producto.StockActual);
+    }
+
+    [Fact]
     public async Task ChangeStatus_CancelWithRegisteredPayments_ReturnsConflict()
     {
         var (service, pedidos, _, _, pagos) = CreateServiceWithPagos();
@@ -490,8 +591,10 @@ public sealed class PedidosServiceTests
         var clock = new FakeClock();
         var notificaciones = new FakeNotificacionPublisher();
         var pagos = new FakePagoRepository();
+        var inventario = new FakeInventarioRepository();
         var service = new PedidosService(
-            pedidos, pagos, usuarios, clock, notificaciones);
+            pedidos, pagos, inventario, new FakeUnitOfWork(),
+            usuarios, clock, notificaciones);
 
         var cliente = pedidos.SeedCliente("listo@test.com", "Luis", "Sosa");
         var pedido = pedidos.Seed(cliente);
@@ -670,6 +773,37 @@ public sealed class PedidosServiceTests
             => _historial.Add(PedidoHistorial.Crear(
                 pedido.Id, anterior, pedido.Estado, NextHistoryDate(), usuarioId: 1, comentario));
 
+        /// <summary>
+        /// Crea un pedido pendiente con una línea vinculada a un producto,
+        /// para probar la reserva/liberación de stock.
+        /// </summary>
+        public Pedido SeedConProducto(
+            Cliente cliente,
+            Producto producto,
+            int cantidad = 1,
+            decimal precioUnitario = 100m)
+        {
+            var presupuesto = Presupuesto.Crear(
+                cliente.Id, null, null, null, SeedDate);
+            presupuesto.Id = 900 + _pedidos.Count;
+            presupuesto.AgregarDetalle(PresupuestoDetalle.Crear(
+                "Producto del catálogo",
+                cantidad,
+                precioUnitario,
+                descuento: 0m,
+                productoId: producto.Id));
+
+            var pedido = Pedido.Crear(
+                cliente.Id, presupuesto.Id, presupuesto.Total, SeedDate);
+            pedido.Id = _nextId++;
+
+            Attach(pedido, cliente, presupuesto);
+            _pedidos.Add(pedido);
+            _historial.Add(PedidoHistorial.Crear(
+                pedido.Id, null, EstadoPedido.Pendiente, NextHistoryDate()));
+            return pedido;
+        }
+
         private static void Attach(Pedido pedido, Cliente cliente, Presupuesto? presu)
         {
             typeof(Pedido).GetProperty(nameof(Pedido.Cliente))!
@@ -805,5 +939,105 @@ public sealed class PedidosServiceTests
         public Task<ClientePagosResumen> GetResumenClienteAsync(
             int clienteId, CancellationToken cancellationToken = default)
             => Task.FromResult(new ClientePagosResumen(0m, 0m));
+    }
+
+    private sealed class FakeInventarioRepository : IInventarioRepository
+    {
+        private readonly List<Producto> _productos = new();
+
+        private readonly List<MovimientoStock> _movimientos = new();
+
+        private int _nextProductoId = 1;
+
+        private int _nextMovimientoId = 1;
+
+        public IReadOnlyList<MovimientoStock> Movimientos => _movimientos;
+
+        public Producto SeedProducto(
+            string nombre = "Producto",
+            int stockActual = 10,
+            bool esPersonalizado = false,
+            bool activo = true)
+        {
+            var producto = Producto.Crear(
+                nombre,
+                codigoSku: $"SKU-{_nextProductoId:D4}",
+                TipoProducto.Mueble,
+                precio: 100m,
+                stockActual: stockActual,
+                esPersonalizado: esPersonalizado);
+            producto.Id = _nextProductoId++;
+
+            if (!activo)
+            {
+                producto.Desactivar();
+            }
+
+            _productos.Add(producto);
+            return producto;
+        }
+
+        public Task<Producto?> GetStockAsync(
+            int productoId, CancellationToken cancellationToken = default)
+            => Task.FromResult(_productos.FirstOrDefault(p => p.Id == productoId));
+
+        public Task<PagedResult<MovimientoStock>> GetMovementsPagedAsync(
+            int page, int pageSize, int? productoId,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(new PagedResult<MovimientoStock>
+            {
+                Items = _movimientos,
+                Page = page,
+                PageSize = pageSize,
+                TotalItems = _movimientos.Count,
+            });
+
+        public Task<bool> TryApplyMovementAsync(
+            MovimientoStock movimiento, int stockEsperado,
+            CancellationToken cancellationToken = default)
+        {
+            var producto = _productos.FirstOrDefault(p => p.Id == movimiento.ProductoId);
+            if (producto is null || producto.StockActual != stockEsperado)
+            {
+                return Task.FromResult(false);
+            }
+
+            producto.FijarStock(movimiento.StockPosterior);
+            movimiento.Id = _nextMovimientoId++;
+            _movimientos.Add(movimiento);
+            return Task.FromResult(true);
+        }
+
+        public Task ApplyMovementsAsync(
+            IReadOnlyList<MovimientoStock> movimientos,
+            CancellationToken cancellationToken = default)
+        {
+            foreach (var movimiento in movimientos.OrderBy(m => m.ProductoId))
+            {
+                var producto = _productos.FirstOrDefault(
+                    p => p.Id == movimiento.ProductoId);
+
+                if (producto is null
+                    || producto.StockActual != movimiento.StockAnterior)
+                {
+                    throw new StockConflictException(
+                        "El stock cambió durante la operación.");
+                }
+
+                producto.FijarStock(movimiento.StockPosterior);
+                movimiento.Id = _nextMovimientoId++;
+                _movimientos.Add(movimiento);
+            }
+
+            return Task.CompletedTask;
+        }
+
+        public Task<IReadOnlyList<MovimientoStock>> GetByPedidoAsync(
+            int pedidoId, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<MovimientoStock>>(
+                _movimientos
+                    .Where(m => m.PedidoId == pedidoId)
+                    .OrderBy(m => m.Id)
+                    .ToList());
     }
 }

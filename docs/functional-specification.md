@@ -588,6 +588,16 @@ run in the same transaction as the purchase state change; a failed or
 concurrent receipt leaves no partial stock. Manual movements continue to use
 the inventory endpoints and never modify purchase history.
 
+Sales stock integration (BR-054): confirming an order reserves stock for
+its **standard product** lines (one `Reserva` movement per product,
+aggregating duplicate lines). The reservation reduces `StockActual` and is
+atomic with the order confirmation and its history. If a product does not
+have enough stock, the order cannot be confirmed. Cancelling a confirmed
+order creates the matching `Liberacion` movements and restores the stock.
+Custom/made-to-measure lines and free-text lines do not reserve product
+stock. Delivery and invoicing do not create a second `Egreso`, because the
+stock was already consumed by the reservation.
+
 ---
 
 # 12. Quotes
@@ -714,6 +724,10 @@ Actual transitions are defined in `business-rules.md`.
 Cancellation MUST be blocked while the order has registered payments. The
 payments are immutable historical records (BR-082) and must be resolved
 (refunded or formally annulled) before the order can be cancelled.
+
+Confirming an order reserves stock for its standard product lines;
+cancelling a confirmed order releases that reservation (BR-054). Custom
+and free-text lines do not reserve finished-product stock.
 
 ---
 

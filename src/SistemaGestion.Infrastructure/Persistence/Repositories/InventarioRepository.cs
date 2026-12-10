@@ -89,4 +89,53 @@ public sealed class InventarioRepository : IInventarioRepository
         await transaction.CommitAsync(cancellationToken);
         return true;
     }
+
+    public async Task ApplyMovementsAsync(
+        IReadOnlyList<MovimientoStock> movimientos,
+        CancellationToken cancellationToken = default)
+    {
+        if (movimientos.Count == 0)
+        {
+            return;
+        }
+
+        if (_context.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException(
+                "Los movimientos de stock por pedido deben aplicarse dentro " +
+                "de una transacción (AGENTS.md §55/§56).");
+        }
+
+        foreach (var movimiento in movimientos.OrderBy(m => m.ProductoId))
+        {
+            // CAS sobre el stock leído; no se exige Activo para permitir
+            // liberar stock de un producto desactivado después de reservarlo.
+            var afectadas = await _context.Productos
+                .Where(p => p.Id == movimiento.ProductoId
+                    && p.StockActual == movimiento.StockAnterior)
+                .ExecuteUpdateAsync(
+                    setters => setters.SetProperty(
+                        p => p.StockActual, movimiento.StockPosterior),
+                    cancellationToken);
+
+            if (afectadas == 0)
+            {
+                throw new StockConflictException(
+                    $"El stock del producto {movimiento.ProductoId} cambió " +
+                    "durante la operación; no se aplicó ningún cambio (BR-053).");
+            }
+        }
+
+        await _context.MovimientosStock.AddRangeAsync(movimientos, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<MovimientoStock>> GetByPedidoAsync(
+        int pedidoId,
+        CancellationToken cancellationToken = default)
+        => await _context.MovimientosStock
+            .AsNoTracking()
+            .Include(m => m.Producto)
+            .Where(m => m.PedidoId == pedidoId)
+            .OrderBy(m => m.Id)
+            .ToListAsync(cancellationToken);
 }

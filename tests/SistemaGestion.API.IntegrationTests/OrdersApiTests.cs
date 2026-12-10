@@ -83,6 +83,9 @@ public sealed class OrdersApiTests : IClassFixture<OrdersApiTests.Factory>
                 services.AddSingleton<IPedidoRepository>(pedidos);
                 services.AddSingleton<IPagoRepository>(
                     new FakePagoRepository(usuarios, pedidos));
+                services.AddSingleton<IInventarioRepository>(
+                    new FakeInventarioRepository(productos, usuarios));
+                services.AddSingleton<IUnitOfWork>(new FakeUnitOfWork());
                 services.AddSingleton<IPresupuestoRepository>(
                     new FakePresupuestoRepository(clientes, pedidos));
             });
@@ -104,6 +107,12 @@ public sealed class OrdersApiTests : IClassFixture<OrdersApiTests.Factory>
 
     private FakePagoRepository Pagos
         => (FakePagoRepository)_factory.Services.GetRequiredService<IPagoRepository>();
+
+    private FakeProductoRepository Productos
+        => (FakeProductoRepository)_factory.Services.GetRequiredService<IProductoRepository>();
+
+    private FakeInventarioRepository Inventario
+        => (FakeInventarioRepository)_factory.Services.GetRequiredService<IInventarioRepository>();
 
     private HttpRequestMessage AuthenticatedRequest(HttpMethod method, string url, string token = AdminToken)
     {
@@ -138,6 +147,51 @@ public sealed class OrdersApiTests : IClassFixture<OrdersApiTests.Factory>
         using var aceptado = JsonDocument.Parse(
             await (await _client.SendAsync(
                 AuthenticatedRequest(HttpMethod.Post, $"/api/v1/quotes/{quoteId}/accept")))
+                .Content.ReadAsStringAsync());
+        return aceptado.RootElement.GetProperty("orderId").GetInt32();
+    }
+
+    /// <summary>
+    /// Crea un pedido aceptado con una línea vinculada a un producto del
+    /// catálogo, para probar la reserva/liberación de stock.
+    /// </summary>
+    private async Task<int> SeedAcceptedOrderWithProductAsync(
+        int productId,
+        int quantity = 1)
+    {
+        var cliente = Clientes.Seed(
+            $"stock-order-{Guid.NewGuid():N}@test.com", "Orden", "Stock");
+
+        var create = AuthenticatedRequest(HttpMethod.Post, "/api/v1/quotes");
+        create.Content = JsonContent.Create(new
+        {
+            customerId = cliente.Id,
+            expirationDate = (string?)null,
+            notes = (string?)null,
+            conditions = (string?)null,
+            items = new[]
+            {
+                new
+                {
+                    productId = (int?)productId,
+                    description = (string?)null,
+                    quantity,
+                    unitPrice = (decimal?)null,
+                    discount = (decimal?)null,
+                },
+            },
+        });
+        using var creado = JsonDocument.Parse(
+            await (await _client.SendAsync(create)).Content.ReadAsStringAsync());
+        var quoteId = creado.RootElement.GetProperty("id").GetInt32();
+
+        await _client.SendAsync(AuthenticatedRequest(
+            HttpMethod.Post, $"/api/v1/quotes/{quoteId}/send"));
+
+        using var aceptado = JsonDocument.Parse(
+            await (await _client.SendAsync(
+                AuthenticatedRequest(
+                    HttpMethod.Post, $"/api/v1/quotes/{quoteId}/accept")))
                 .Content.ReadAsStringAsync());
         return aceptado.RootElement.GetProperty("orderId").GetInt32();
     }
@@ -206,6 +260,39 @@ public sealed class OrdersApiTests : IClassFixture<OrdersApiTests.Factory>
             .GetProperty("items").EnumerateArray().Select(i => i.GetProperty("id").GetInt32()).ToList();
         Assert.Contains(pedidoB, pendientes);
         Assert.DoesNotContain(pedidoA, pendientes);
+    }
+
+    [Fact]
+    public async Task Status_ConfirmAndCancel_ReservesAndReleasesStock()
+    {
+        var producto = Productos.Seed("Ropero", stockActual: 10, precio: 100m);
+        var orderId = await SeedAcceptedOrderWithProductAsync(
+            producto.Id, quantity: 2);
+
+        var confirm = AuthenticatedRequest(
+            HttpMethod.Post, $"/api/v1/orders/{orderId}/status");
+        confirm.Content = JsonContent.Create(new { status = 1, comment = (string?)null });
+        var confirmResponse = await _client.SendAsync(confirm);
+
+        Assert.Equal(HttpStatusCode.OK, confirmResponse.StatusCode);
+        Assert.Equal(8, producto.StockActual);
+        var reserva = Assert.Single(Inventario.All);
+        Assert.Equal(TipoMovimientoStock.Reserva, reserva.Tipo);
+        Assert.Equal(orderId, reserva.PedidoId);
+        Assert.Equal(2, reserva.Cantidad);
+
+        var cancel = AuthenticatedRequest(
+            HttpMethod.Post, $"/api/v1/orders/{orderId}/status", CancelToken);
+        cancel.Content = JsonContent.Create(new { status = 5, comment = "Se anuló" });
+        var cancelResponse = await _client.SendAsync(cancel);
+
+        Assert.Equal(HttpStatusCode.OK, cancelResponse.StatusCode);
+        Assert.Equal(10, producto.StockActual);
+        Assert.Equal(2, Inventario.All.Count);
+        Assert.Contains(
+            Inventario.All,
+            m => m.Tipo == TipoMovimientoStock.Liberacion
+                && m.PedidoId == orderId);
     }
 
     [Fact]

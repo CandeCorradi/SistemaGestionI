@@ -72,6 +72,9 @@ public sealed class InvoicesApiTests : IClassFixture<InvoicesApiTests.Factory>
 
                 var pedidos = new FakePedidoRepository(usuarios);
                 services.AddSingleton<IPedidoRepository>(pedidos);
+                services.AddSingleton<IInventarioRepository>(
+                    new FakeInventarioRepository(productos, usuarios));
+                services.AddSingleton<IUnitOfWork>(new FakeUnitOfWork());
                 services.AddSingleton<IPresupuestoRepository>(
                     new FakePresupuestoRepository(clientes, pedidos));
 

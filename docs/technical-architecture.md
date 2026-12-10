@@ -74,6 +74,15 @@ Reglas:
 - Permisos independientes: `COMPRAS_*` y `PROVEEDORES_PAGOS_*` (ids 42-50). El frontend sólo oculta acciones; el backend valida cada operación.
 - Endpoints: `api-spec §14A`. Migración aditiva: `AddComprasYPagosProveedores` (tablas `Compras`, `CompraDetalles`, `CompraHistoriales`, `PagosProveedor`, columna nullable `MovimientosStock.CompraId`, secuencia y permisos).
 
+### Integración ventas–stock
+
+- `IUnitOfWork` coordina en una única transacción de EF Core la transición del pedido, su historial y los movimientos de stock (`AGENTS.md §55/§56`).
+- Al confirmar un pedido se crean movimientos `Reserva` por producto estándar (agrupando líneas repetidas) con `PedidoId`; la reserva descuenta `StockActual` con CAS.
+- Al cancelar un pedido confirmado se crean movimientos `Liberacion` que devuelven el stock reservado.
+- La entrega y la facturación no generan un segundo `Egreso`: la reserva ya consumió el stock.
+- Los muebles a medida (`EsPersonalizado`) y las líneas libres no reservan stock de producto terminado.
+- Migración aditiva: `AddPedidoStockMovements` (columna nullable `MovimientosStock.PedidoId`, FK e índice único por pedido/producto/tipo).
+
 ## 6. Autenticación y autorización
 
 Flujo:

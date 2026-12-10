@@ -32,4 +32,19 @@ public interface IInventarioRepository
         MovimientoStock movimiento,
         int stockEsperado,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Aplica un lote de movimientos dentro de la transacción ambiente.
+    /// Cada actualización usa CAS contra <c>StockAnterior</c>; si alguna
+    /// falla lanza <see cref="StockConflictException"/> para que la unidad
+    /// de trabajo revierta todo el lote (BR-050/BR-053).
+    /// </summary>
+    Task ApplyMovementsAsync(
+        IReadOnlyList<MovimientoStock> movimientos,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Movimientos vinculados a un pedido (reservas/liberaciones).</summary>
+    Task<IReadOnlyList<MovimientoStock>> GetByPedidoAsync(
+        int pedidoId,
+        CancellationToken cancellationToken = default);
 }

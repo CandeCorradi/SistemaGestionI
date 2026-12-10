@@ -319,6 +319,9 @@ namespace SistemaGestion.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<int?>("PedidoId")
+                        .HasColumnType("integer");
+
                     b.Property<int>("ProductoId")
                         .HasColumnType("integer");
 
@@ -344,12 +347,17 @@ namespace SistemaGestion.Infrastructure.Migrations
 
                     b.HasIndex("Fecha");
 
+                    b.HasIndex("PedidoId");
+
                     b.HasIndex("UsuarioId");
 
                     b.HasIndex("CompraId", "ProductoId")
                         .IsUnique();
 
                     b.HasIndex("ProductoId", "Fecha");
+
+                    b.HasIndex("PedidoId", "ProductoId", "Tipo")
+                        .IsUnique();
 
                     b.ToTable("MovimientosStock", (string)null);
                 });
@@ -2339,6 +2347,11 @@ namespace SistemaGestion.Infrastructure.Migrations
                         .HasForeignKey("CompraId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("SistemaGestion.Domain.Entities.Pedido", "Pedido")
+                        .WithMany()
+                        .HasForeignKey("PedidoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SistemaGestion.Domain.Entities.Producto", "Producto")
                         .WithMany()
                         .HasForeignKey("ProductoId")
@@ -2351,6 +2364,8 @@ namespace SistemaGestion.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Compra");
+
+                    b.Navigation("Pedido");
 
                     b.Navigation("Producto");
 

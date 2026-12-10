@@ -377,6 +377,32 @@ public sealed class InventarioServiceTests
             _movimientos.Add(movimiento);
             return Task.FromResult(true);
         }
+
+        public Task ApplyMovementsAsync(
+            IReadOnlyList<MovimientoStock> movimientos,
+            CancellationToken cancellationToken = default)
+        {
+            foreach (var movimiento in movimientos.OrderBy(m => m.ProductoId))
+            {
+                var producto = _productos.FindById(movimiento.ProductoId);
+                if (producto is null || producto.StockActual != movimiento.StockAnterior)
+                {
+                    throw new StockConflictException("El stock cambió.");
+                }
+
+                producto.FijarStock(movimiento.StockPosterior);
+                movimiento.Id = _movimientos.Count == 0 ? 1 : _movimientos.Max(m => m.Id) + 1;
+                _movimientos.Add(movimiento);
+            }
+
+            return Task.CompletedTask;
+        }
+
+        public Task<IReadOnlyList<MovimientoStock>> GetByPedidoAsync(
+            int pedidoId,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<MovimientoStock>>(
+                _movimientos.Where(m => m.PedidoId == pedidoId).ToList());
     }
 
     private sealed class FakeProductoRepository : IProductoRepository

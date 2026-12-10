@@ -8,6 +8,7 @@
  */
 
 import { useCallback, useState } from 'react';
+import Link from 'next/link';
 import { useAuth } from '@/features/auth/auth-provider';
 import { MovimientoFormModal } from '@/features/stock/movimiento-form-modal';
 import { listMovements, listStock } from '@/services/inventario';
@@ -404,7 +405,14 @@ export default function StockPage() {
                         {row.referencia ? (
                           <div className="small text-muted font-monospace">{row.referencia}</div>
                         ) : null}
-                        {!row.motivo && !row.referencia ? '—' : null}
+                        {row.pedidoId ? (
+                          <div className="small">
+                            <Link href={`/pedidos?orderId=${row.pedidoId}`}>
+                              Pedido #{row.pedidoId}
+                            </Link>
+                          </div>
+                        ) : null}
+                        {!row.motivo && !row.referencia && !row.pedidoId ? '—' : null}
                       </>
                     ),
                   },

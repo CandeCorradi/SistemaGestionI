@@ -61,7 +61,8 @@ public sealed class PortalClientesServiceTests
             clientes,
             new ClientesService(clientes),
             new PresupuestosService(presupuestos, clientes, productos, clock, notificaciones),
-            new PedidosService(pedidos, pagos, usuarios, clock, notificaciones),
+            new PedidosService(pedidos, pagos, new FakeInventarioRepository(),
+                new FakeUnitOfWork(), usuarios, clock, notificaciones),
             new PagosService(pagos, pedidos, usuarios, clock, notificaciones),
             pagos,
             facturas,
@@ -1009,5 +1010,32 @@ public sealed class PortalClientesServiceTests
             DateTime? dateFrom, DateTime? dateTo, string? search,
             CancellationToken cancellationToken = default)
             => Task.FromResult(new PagedResult<Factura>());
+    }
+
+    private sealed class FakeInventarioRepository : IInventarioRepository
+    {
+        public Task<Producto?> GetStockAsync(
+            int productoId, CancellationToken cancellationToken = default)
+            => Task.FromResult<Producto?>(null);
+
+        public Task<PagedResult<MovimientoStock>> GetMovementsPagedAsync(
+            int page, int pageSize, int? productoId,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(new PagedResult<MovimientoStock>());
+
+        public Task<bool> TryApplyMovementAsync(
+            MovimientoStock movimiento, int stockEsperado,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(false);
+
+        public Task ApplyMovementsAsync(
+            IReadOnlyList<MovimientoStock> movimientos,
+            CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+
+        public Task<IReadOnlyList<MovimientoStock>> GetByPedidoAsync(
+            int pedidoId, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<MovimientoStock>>(
+                Array.Empty<MovimientoStock>());
     }
 }

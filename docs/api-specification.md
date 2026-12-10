@@ -1467,6 +1467,10 @@ Example:
 accepts a signed value. The resulting stock can never be negative
 (BR-052).
 
+Order confirmation and cancellation create `Reserva`/`Liberacion`
+movements automatically (BR-054). These movements are not created through
+the manual endpoint and keep `pedidoId` as their origin.
+
 Permission depends on the movement type:
 
 | Types | Required permission |
@@ -1500,6 +1504,7 @@ Movement DTO (response of `POST` and item of the history):
   "stockPosterior": 15,
   "motivo": "Recepción de compra",
   "referencia": "OC-2026-001",
+  "pedidoId": null,
   "usuarioId": 3,
   "usuarioNombre": "Juan Pérez",
   "fecha": "2026-10-02T12:00:00Z"
@@ -2224,6 +2229,11 @@ Cancelling an order that has registered payments is rejected until those
 payments are resolved/annulled: the order remains in its current state and
 the API responds `409` (BR-082/BR-083).
 
+Confirming an order reserves stock for its standard product lines in the
+same transaction as the state change and history (BR-054). If stock is
+insufficient, a product is inactive/missing, or stock changes concurrently,
+the confirmation is rejected with `409` and the order stays `Pendiente`.
+
 Request:
 
 ```json
@@ -2244,7 +2254,7 @@ Response: `200` with the updated order (`OrderDto`).
 | 401 | Missing/invalid token |
 | 403 | Missing `PEDIDOS_UPDATE`/`PEDIDOS_CANCEL` |
 | 404 | Unknown order, or unknown/inactive acting user |
-| 409 | Invalid transition (e.g. jump, terminal state) — BR-072/BR-074; or cancellation with registered payments |
+| 409 | Invalid transition (e.g. jump, terminal state) — BR-072/BR-074; cancellation with registered payments; confirmation without sufficient stock — BR-054 |
 
 ---
 

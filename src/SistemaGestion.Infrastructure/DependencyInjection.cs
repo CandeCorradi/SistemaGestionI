@@ -51,6 +51,7 @@ public static class DependencyInjection
         services.AddScoped<IReportExporter, Reporting.ReportExporter>();
         services.AddScoped<IFacturaPdfGenerator, Reporting.FacturaPdfGenerator>();
         services.AddScoped<IDashboardRepository, DashboardRepository>();
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         services.AddSingleton<ITimeProvider, SystemTimeProvider>();
 

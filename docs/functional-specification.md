@@ -905,7 +905,8 @@ scoped to the linked customer (BR-004, BR-010).
 
 ## Access and guards
 
-- Unauthenticated visitors are redirected to `/login`.
+- Unauthenticated visitors are redirected to `/login` preserving the
+  intended path and query string.
 - The administrative layout redirects `Cliente` users to `/portal`;
   the portal layout redirects any other authenticated role back to
   `/dashboard`.
@@ -942,7 +943,11 @@ The client dashboard MUST provide:
 - **WhatsApp contact** as a contact link (AGENTS.md §21), shown when
   `NEXT_PUBLIC_WHATSAPP_NUMBER` is configured;
 - **Catalog access**: delivered together with the catalog/showroom
-  phase (AGENTS.md §69).
+  phase (AGENTS.md §69). The catalog detail's **Solicitar presupuesto**
+  action opens the portal request prefilled with the selected furniture's
+  name, category, material, finish, color, dimensions and catalog id.
+  The customer can edit the description and quantity; the request line
+  remains unpriced for the team to quote.
 
 The customer MUST NOT see or modify internal data (prices under
 revision, stock, users, suppliers, permissions) nor access other

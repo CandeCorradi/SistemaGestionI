@@ -7,15 +7,18 @@
  * aceptar (BR-064/BR-065).
  */
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { ApiError } from '@/services/api-client';
+import { getCatalogo } from '@/services/catalogo';
 import { listMyQuotes, requestQuote } from '@/services/portal';
 import { usePagedList, type PagedQuery } from '@/hooks/usePagedList';
 import { formatDate, formatMoney } from '@/lib/format';
 import {
   ESTADO_PRESUPUESTO_BADGE,
   ESTADO_PRESUPUESTO_LABELS,
+  type CatalogoProducto,
   type EstadoPresupuesto,
   type QuoteListItem,
 } from '@/types/api';
@@ -28,10 +31,37 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { Modal } from '@/components/ui/modal';
 import { Pagination } from '@/components/ui/pagination';
+import { StorageImage } from '@/components/ui/storage-image';
 
 const ESTADOS: EstadoPresupuesto[] = [0, 1, 2, 3, 4, 5];
 
+/** Descripción inicial de la solicitud a partir del mueble del catálogo. */
+function buildQuoteDescription(producto: CatalogoProducto): string {
+  const lines = [producto.nombre];
+  if (producto.categoria) {
+    lines.push(`Categoría: ${producto.categoria}`);
+  }
+  if (producto.material) {
+    lines.push(`Material: ${producto.material}`);
+  }
+  if (producto.acabado) {
+    lines.push(`Acabado: ${producto.acabado}`);
+  }
+  if (producto.color) {
+    lines.push(`Color: ${producto.color}`);
+  }
+  if (producto.dimensiones) {
+    lines.push(`Medidas: ${producto.dimensiones}`);
+  }
+  if (producto.esPersonalizado) {
+    lines.push('Pieza a medida');
+  }
+  lines.push(`Producto del catálogo #${producto.id}`);
+  return lines.join('\n').slice(0, 500);
+}
+
 export default function PortalQuotesPage() {
+  const router = useRouter();
   const [statusFilter, setStatusFilter] = useState<EstadoPresupuesto | ''>('');
   const [requestOpen, setRequestOpen] = useState(false);
   const [description, setDescription] = useState('');
@@ -40,6 +70,7 @@ export default function PortalQuotesPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [requestOk, setRequestOk] = useState<string | null>(null);
+  const [selectedProduct, setSelectedProduct] = useState<CatalogoProducto | null>(null);
 
   const fetcher = useCallback(
     (query: PagedQuery, signal?: AbortSignal) =>
@@ -60,7 +91,58 @@ export default function PortalQuotesPage() {
     fetcherKey: String(statusFilter),
   });
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('solicitar') !== '1') {
+      return;
+    }
+
+    const productoId = Number(params.get('productoId'));
+    if (!Number.isInteger(productoId) || productoId <= 0) {
+      return;
+    }
+
+    let cancelled = false;
+    const controller = new AbortController();
+
+    const load = async () => {
+      try {
+        const producto = await getCatalogo(productoId, controller.signal);
+        if (cancelled) {
+          return;
+        }
+        setSelectedProduct(producto);
+        setDescription(buildQuoteDescription(producto));
+        setCantidad('1');
+        setFieldError(null);
+        setFormError(null);
+        setRequestOk(null);
+        setRequestOpen(true);
+      } catch (err) {
+        if (!cancelled) {
+          setFormError(
+            err instanceof ApiError && err.isNotFound
+              ? 'El mueble seleccionado ya no está disponible. Podés describir la solicitud manualmente.'
+              : 'No pudimos cargar el mueble seleccionado. Podés describir la solicitud manualmente.'
+          );
+          setRequestOpen(true);
+        }
+      } finally {
+        if (!cancelled) {
+          router.replace('/portal/presupuestos', { scroll: false });
+        }
+      }
+    };
+
+    void load();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [router]);
+
   function openRequest() {
+    setSelectedProduct(null);
     setDescription('');
     setCantidad('1');
     setFieldError(null);
@@ -88,6 +170,7 @@ export default function PortalQuotesPage() {
     try {
       const quote = await requestQuote({ description: description.trim(), cantidad: quantity });
       setRequestOpen(false);
+      setSelectedProduct(null);
       setRequestOk(
         `Solicitud #${quote.id} enviada. El equipo la cotiza y te la deja disponible acá.`
       );
@@ -277,6 +360,39 @@ export default function PortalQuotesPage() {
         }
       >
         {formError ? <AppAlert variant="danger">{formError}</AppAlert> : null}
+        {selectedProduct ? (
+          <div className="border rounded-3 p-3 mb-3 d-flex gap-3 align-items-center">
+            <StorageImage
+              src={selectedProduct.imagenes[0]?.url}
+              alt={selectedProduct.nombre}
+              className="rounded object-fit-cover"
+              style={{ width: '4.5rem', height: '4.5rem' }}
+              fallback={
+                <div
+                  className="d-flex align-items-center justify-content-center bg-light text-muted rounded"
+                  style={{ width: '4.5rem', height: '4.5rem' }}
+                >
+                  <i className="bi bi-image" aria-hidden="true" />
+                </div>
+              }
+            />
+            <div>
+              <div className="fw-semibold">{selectedProduct.nombre}</div>
+              <div className="small text-muted">
+                {[
+                  selectedProduct.categoria,
+                  selectedProduct.material,
+                  selectedProduct.dimensiones,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </div>
+              <div className="small text-muted">
+                Producto del catálogo #{selectedProduct.id}
+              </div>
+            </div>
+          </div>
+        ) : null}
         <p className="small text-muted">
           Contanos qué necesitás: el equipo cotiza el trabajo y te lo deja disponible acá. No hace
           falta que cargues precios.
@@ -291,8 +407,10 @@ export default function PortalQuotesPage() {
             label="¿Qué necesitás cotizar?"
             name="description"
             rows={4}
+            maxLength={500}
             required
             placeholder="Ej.: ropero a medida 2x2,10 m, melamina blanca con cajones"
+            hint="Máximo 500 caracteres. Podés editar la descripción."
             value={description}
             error={fieldError && !description.trim() ? fieldError : null}
             onChange={(event) => setDescription(event.target.value)}

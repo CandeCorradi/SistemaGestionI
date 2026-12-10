@@ -63,9 +63,13 @@ export default function PortalLayout({ children }: { children: ReactNode }) {
       return;
     }
     if (!firebaseUser) {
-      router.replace("/login");
+      const current =
+        typeof window === 'undefined'
+          ? pathname
+          : `${pathname}${window.location.search}`;
+      router.replace(`/login?redirect=${encodeURIComponent(current)}`);
     }
-  }, [configured, initializing, firebaseUser, router]);
+  }, [configured, initializing, firebaseUser, router, pathname]);
 
   // El equipo no usa el portal: vuelve al panel administrativo (AGENTS.md §9).
   useEffect(() => {

@@ -240,7 +240,10 @@ export default function CatalogoDetailPage() {
             </dl>
 
             <div className="detail-actions">
-              <Link href="/portal/presupuestos" className="btn btn-primary">
+              <Link
+                href={`/portal/presupuestos?solicitar=1&productoId=${producto.id}`}
+                className="btn btn-primary"
+              >
                 <i className="bi bi-file-earmark-text me-1" aria-hidden="true" />
                 Solicitar presupuesto
               </Link>

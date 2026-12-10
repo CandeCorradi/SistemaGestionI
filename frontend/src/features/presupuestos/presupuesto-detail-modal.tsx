@@ -17,7 +17,7 @@ import {
   rejectQuote,
   sendQuote,
 } from '@/services/presupuestos';
-import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
+import { formatDateOnly, formatDateTime, formatMoney } from '@/lib/format';
 import { ESTADO_PRESUPUESTO_BADGE, ESTADO_PRESUPUESTO_LABELS, type Quote } from '@/types/api';
 import { Modal } from '@/components/ui/modal';
 import { AppAlert } from '@/components/ui/app-alert';
@@ -194,7 +194,9 @@ export function PresupuestoDetailModal({
                 <dd className="col-7">{formatDateTime(quote.creationDate)}</dd>
                 <dt className="col-5 text-muted fw-normal">Válido hasta</dt>
                 <dd className="col-7">
-                  {quote.expirationDate ? formatDate(quote.expirationDate) : 'Sin vencimiento'}
+                  {quote.expirationDate
+                    ? formatDateOnly(quote.expirationDate)
+                    : 'Sin vencimiento'}
                   {quote.expired ? (
                     <span className="badge text-bg-warning ms-2">Vencido</span>
                   ) : null}

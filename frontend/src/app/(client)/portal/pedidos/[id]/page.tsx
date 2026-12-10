@@ -12,7 +12,7 @@ import { useParams } from 'next/navigation';
 import { ApiError } from '@/services/api-client';
 import { getMyOrder, getMyOrderHistory, getMyOrderPayments, getMyOrderInvoice, downloadMyOrderInvoicePdf } from '@/services/portal';
 import { saveBlob } from '@/services/reportes';
-import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
+import { formatDate, formatDateOnly, formatDateTime, formatMoney } from '@/lib/format';
 import {
   ESTADO_FACTURA_BADGE,
   ESTADO_FACTURA_LABELS,
@@ -231,7 +231,9 @@ export default function PortalOrderDetailPage() {
                 <span className="text-uppercase text-muted fw-semibold d-block">Seguimiento</span>
                 <div className="mt-2">
                   <span className="text-muted">Entrega estimada:</span>{' '}
-                  {order.estimatedDeliveryDate ? formatDate(order.estimatedDeliveryDate) : '—'}
+                  {order.estimatedDeliveryDate
+                    ? formatDateOnly(order.estimatedDeliveryDate)
+                    : '—'}
                 </div>
                 <div>
                   <span className="text-muted">Producción:</span>{' '}

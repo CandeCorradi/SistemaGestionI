@@ -9,7 +9,7 @@ import { useCallback, useState } from 'react';
 import Link from 'next/link';
 import { listMyOrders } from '@/services/portal';
 import { usePagedList, type PagedQuery } from '@/hooks/usePagedList';
-import { formatDate, formatMoney } from '@/lib/format';
+import { formatDate, formatDateOnly, formatMoney } from '@/lib/format';
 import {
   ESTADO_PEDIDO_BADGE,
   ESTADO_PEDIDO_LABELS,
@@ -147,7 +147,9 @@ export default function PortalOrdersPage() {
                 {
                   header: 'Entrega estimada',
                   render: (row: OrderListItem) =>
-                    row.estimatedDeliveryDate ? formatDate(row.estimatedDeliveryDate) : '—',
+                    row.estimatedDeliveryDate
+                      ? formatDateOnly(row.estimatedDeliveryDate)
+                      : '—',
                 },
                 {
                   header: 'Total',

@@ -11,7 +11,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ApiError } from '@/services/api-client';
 import { acceptMyQuote, getMyQuote } from '@/services/portal';
-import { formatDate, formatMoney } from '@/lib/format';
+import { formatDate, formatDateOnly, formatMoney } from '@/lib/format';
 import {
   ESTADO_PRESUPUESTO_BADGE,
   ESTADO_PRESUPUESTO_LABELS,
@@ -206,7 +206,7 @@ export default function PortalQuoteDetailPage() {
           <PanelCard title="Información" bodyClassName="p-3">
             <dl className="small mb-0">
               <dt>Validez</dt>
-              <dd>{quote.expirationDate ? formatDate(quote.expirationDate) : 'Sin vencimiento'}</dd>
+              <dd>{quote.expirationDate ? formatDateOnly(quote.expirationDate) : 'Sin vencimiento'}</dd>
               {quote.notes ? (
                 <>
                   <dt>Notas</dt>

@@ -15,7 +15,7 @@ import { useAuth } from '@/features/auth/auth-provider';
 import { ApiError } from '@/services/api-client';
 import { changeOrderStatus, getOrder, getOrderHistory, updateOrder } from '@/services/pedidos';
 import { getOrderPayments, registerPayment } from '@/services/pagos';
-import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
+import { formatDateOnly, formatDateTime, formatMoney } from '@/lib/format';
 import {
   ESTADO_PEDIDO_BADGE,
   ESTADO_PEDIDO_LABELS,
@@ -370,7 +370,9 @@ export function OrderDetailModal({ open, orderId, onClose, onChanged }: OrderDet
               <dl className="row mb-0">
                 <dt className="col-6 text-muted fw-normal">Entrega estimada</dt>
                 <dd className="col-6">
-                  {order.estimatedDeliveryDate ? formatDate(order.estimatedDeliveryDate) : '—'}
+                  {order.estimatedDeliveryDate
+                    ? formatDateOnly(order.estimatedDeliveryDate)
+                    : '—'}
                 </dd>
                 <dt className="col-6 text-muted fw-normal">Entrega real</dt>
                 <dd className="col-6">

@@ -15,7 +15,7 @@ import { PresupuestoDetailModal } from '@/features/presupuestos/presupuesto-deta
 import { PresupuestoFormModal } from '@/features/presupuestos/presupuesto-form-modal';
 import { getQuote, listQuotes } from '@/services/presupuestos';
 import { usePagedList, type PagedQuery } from '@/hooks/usePagedList';
-import { formatDate, formatMoney } from '@/lib/format';
+import { formatDate, formatDateOnly, formatMoney } from '@/lib/format';
 import {
   ESTADO_PRESUPUESTO_BADGE,
   ESTADO_PRESUPUESTO_LABELS,
@@ -236,7 +236,7 @@ export default function PresupuestosPage() {
                   render: (row: QuoteListItem) =>
                     row.expirationDate ? (
                       <>
-                        {formatDate(row.expirationDate)}
+                        {formatDateOnly(row.expirationDate)}
                         {row.expired ? (
                           <span className="badge text-bg-warning ms-1">Vencido</span>
                         ) : null}

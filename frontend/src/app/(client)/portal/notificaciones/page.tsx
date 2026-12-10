@@ -8,6 +8,7 @@
  */
 
 import { useCallback, useState } from 'react';
+import Link from 'next/link';
 import {
   listNotifications,
   markAllNotificationsRead,
@@ -15,6 +16,7 @@ import {
 } from '@/services/notificaciones';
 import { usePagedList, type PagedQuery } from '@/hooks/usePagedList';
 import { formatDateTime } from '@/lib/format';
+import { notificationHref } from '@/lib/notification-target';
 import { TIPO_NOTIFICACION_LABELS, type NotificacionItem } from '@/types/api';
 import { PanelCard } from '@/components/ui/cards';
 import { DataTable } from '@/components/ui/data-table';
@@ -141,12 +143,25 @@ export default function PortalNotificacionesPage() {
                 },
                 {
                   header: 'Título',
-                  render: (row: NotificacionItem) => (
-                    <div>
-                      <div className={row.read ? '' : 'fw-semibold'}>{row.title}</div>
-                      <div className="small text-muted">{row.message}</div>
-                    </div>
-                  ),
+                  render: (row: NotificacionItem) => {
+                    const href = notificationHref(row, 'portal');
+                    return (
+                      <div>
+                        {href ? (
+                          <Link
+                            href={href}
+                            className={row.read ? '' : 'fw-semibold'}
+                            onClick={() => void onMarkRead(row)}
+                          >
+                            {row.title}
+                          </Link>
+                        ) : (
+                          <div className={row.read ? '' : 'fw-semibold'}>{row.title}</div>
+                        )}
+                        <div className="small text-muted">{row.message}</div>
+                      </div>
+                    );
+                  },
                 },
                 {
                   header: 'Tipo',
@@ -169,22 +184,40 @@ export default function PortalNotificacionesPage() {
               ]}
               rows={list.items}
               rowKey={(row) => row.id}
-              actions={(row) =>
-                row.read ? (
-                  <span className="small text-muted" aria-hidden="true">
-                    —
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary btn-sm"
-                    title="Marcar como leída"
-                    onClick={() => void onMarkRead(row)}
-                  >
-                    <i className="bi bi-check" aria-hidden="true" />
-                  </button>
-                )
-              }
+              actions={(row) => {
+                const href = notificationHref(row, 'portal');
+                if (!href && row.read) {
+                  return (
+                    <span className="small text-muted" aria-hidden="true">
+                      —
+                    </span>
+                  );
+                }
+                return (
+                  <div className="btn-group btn-group-sm">
+                    {href ? (
+                      <Link
+                        href={href}
+                        className="btn btn-outline-secondary"
+                        title="Abrir"
+                        onClick={() => void onMarkRead(row)}
+                      >
+                        <i className="bi bi-box-arrow-up-right" aria-hidden="true" />
+                      </Link>
+                    ) : null}
+                    {!row.read ? (
+                      <button
+                        type="button"
+                        className="btn btn-outline-secondary"
+                        title="Marcar como leída"
+                        onClick={() => void onMarkRead(row)}
+                      >
+                        <i className="bi bi-check" aria-hidden="true" />
+                      </button>
+                    ) : null}
+                  </div>
+                );
+              }}
             />
             <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 border-top p-3">
               <span className="small text-muted">

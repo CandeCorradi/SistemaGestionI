@@ -8,7 +8,8 @@
  * aceptación (BR-065).
  */
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/features/auth/auth-provider';
 import { PresupuestoDetailModal } from '@/features/presupuestos/presupuesto-detail-modal';
 import { PresupuestoFormModal } from '@/features/presupuestos/presupuesto-form-modal';
@@ -34,6 +35,7 @@ const ESTADOS: EstadoPresupuesto[] = [0, 1, 2, 3, 4, 5];
 
 export default function PresupuestosPage() {
   const { can } = useAuth();
+  const router = useRouter();
 
   const [statusFilter, setStatusFilter] = useState<EstadoPresupuesto | ''>('');
 
@@ -60,6 +62,21 @@ export default function PresupuestosPage() {
   const [editQuote, setEditQuote] = useState<Quote | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
+
+  // Enlace profundo desde una notificación: abre el detalle y limpia la URL.
+  useEffect(() => {
+    const open = async () => {
+      const raw = new URLSearchParams(window.location.search).get('quoteId');
+      const id = Number(raw);
+      if (!Number.isInteger(id) || id <= 0) {
+        return;
+      }
+      setDetailId(id);
+      router.replace('/presupuestos', { scroll: false });
+    };
+
+    void open();
+  }, [router]);
 
   if (!can('PRESUPUESTOS_VIEW')) {
     return (

@@ -781,6 +781,11 @@ Notifications MUST belong to a specific user where applicable.
 
 Users MUST be able to identify unread notifications.
 
+When a notification references a quote or an order, selecting it MUST open
+the related resource: the administrative detail modal (quotes/orders) for
+the team, or the portal detail page for the customer. Opening a notification
+also marks it as read.
+
 ---
 
 # 19. WhatsApp Contact
@@ -936,7 +941,8 @@ The client dashboard MUST provide:
 - **Pagos** (`/portal/pagos`): own payment history and account
   summary;
 - **Notificaciones** (`/portal/notificaciones`): own notifications
-  with unread filter and mark-as-read actions (BR-090/BR-091);
+  with unread filter and mark-as-read actions (BR-090/BR-091); selecting
+  a notification about a quote or order opens its portal detail page;
 - **Perfil** (`/portal/perfil`): view and edit name, surname, phone,
   address and document (`PATCH /api/v1/my/profile`); the email is not
   editable from the portal because it identifies the account;

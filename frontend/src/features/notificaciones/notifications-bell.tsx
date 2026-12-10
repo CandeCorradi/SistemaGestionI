@@ -9,6 +9,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   getUnreadCount,
   listNotifications,
@@ -16,11 +17,15 @@ import {
   markNotificationRead,
 } from '@/services/notificaciones';
 import { formatDateTime } from '@/lib/format';
+import { notificationHref } from '@/lib/notification-target';
 import type { NotificacionItem } from '@/types/api';
 
 const REFRESH_MS = 60_000;
 
 export function NotificationsBell() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const scope = pathname.startsWith('/portal') ? 'portal' : 'admin';
   const [count, setCount] = useState(0);
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificacionItem[]>([]);
@@ -114,6 +119,22 @@ export function NotificationsBell() {
     }
   };
 
+  /**
+   * Abre el recurso notificado (presupuesto o pedido) y, si estaba sin
+   * leer, lo marca como leído. Sin destino navegable sólo actualiza el
+   * estado de lectura.
+   */
+  const onSelect = (item: NotificacionItem) => {
+    const href = notificationHref(item, scope);
+    setOpen(false);
+    if (!item.read) {
+      void onMarkRead(item);
+    }
+    if (href) {
+      router.push(href);
+    }
+  };
+
   return (
     <div ref={rootRef} className="position-relative">
       <button
@@ -165,29 +186,41 @@ export function NotificationsBell() {
             <div className="px-3 py-3 small text-muted">Sin notificaciones.</div>
           ) : (
             <div className="list-group list-group-flush" style={{ maxHeight: '18rem', overflowY: 'auto' }}>
-              {items.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`list-group-item list-group-item-action py-2 ${item.read ? '' : 'fw-semibold'}`.trim()}
-                  onClick={() => void onMarkRead(item)}
-                  title={item.read ? undefined : 'Marcar como leída'}
-                >
-                  <div className="d-flex justify-content-between gap-2">
-                    <span className="small">{item.title}</span>
-                    {!item.read ? (
-                      <span className="badge text-bg-danger align-self-start">Nueva</span>
-                    ) : null}
-                  </div>
-                  <div className="small text-muted text-truncate">{item.message}</div>
-                  <div className="small text-muted">{formatDateTime(item.createdAt)}</div>
-                </button>
-              ))}
+              {items.map((item) => {
+                const target = notificationHref(item, scope);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`list-group-item list-group-item-action py-2 ${item.read ? '' : 'fw-semibold'}`.trim()}
+                    onClick={() => onSelect(item)}
+                    title={target ? 'Abrir' : item.read ? undefined : 'Marcar como leída'}
+                  >
+                    <div className="d-flex justify-content-between gap-2">
+                      <span className="small">{item.title}</span>
+                      <span className="d-flex align-items-start gap-1">
+                        {!item.read ? (
+                          <span className="badge text-bg-danger">Nueva</span>
+                        ) : null}
+                        {target ? (
+                          <i className="bi bi-box-arrow-up-right small" aria-hidden="true" />
+                        ) : null}
+                      </span>
+                    </div>
+                    <div className="small text-muted text-truncate">{item.message}</div>
+                    <div className="small text-muted">{formatDateTime(item.createdAt)}</div>
+                  </button>
+                );
+              })}
             </div>
           )}
 
           <div className="border-top px-3 py-2">
-            <Link href="/notificaciones" className="small" onClick={() => setOpen(false)}>
+            <Link
+              href={scope === 'portal' ? '/portal/notificaciones' : '/notificaciones'}
+              className="small"
+              onClick={() => setOpen(false)}
+            >
               Ver todas
             </Link>
           </div>

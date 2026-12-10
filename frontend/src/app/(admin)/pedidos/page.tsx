@@ -7,7 +7,8 @@
  * aceptando un presupuesto (BR-065/BR-070), no desde acá.
  */
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/features/auth/auth-provider';
 import { OrderDetailModal } from '@/features/pedidos/order-detail-modal';
 import { listOrders } from '@/services/pedidos';
@@ -30,6 +31,7 @@ const ESTADOS: EstadoPedido[] = [0, 1, 2, 3, 4, 5, 6];
 
 export default function PedidosPage() {
   const { can } = useAuth();
+  const router = useRouter();
 
   const [statusFilter, setStatusFilter] = useState<EstadoPedido | ''>('');
 
@@ -53,6 +55,21 @@ export default function PedidosPage() {
   });
 
   const [detailId, setDetailId] = useState<number | null>(null);
+
+  // Enlace profundo desde una notificación: abre el detalle y limpia la URL.
+  useEffect(() => {
+    const open = async () => {
+      const raw = new URLSearchParams(window.location.search).get('orderId');
+      const id = Number(raw);
+      if (!Number.isInteger(id) || id <= 0) {
+        return;
+      }
+      setDetailId(id);
+      router.replace('/pedidos', { scroll: false });
+    };
+
+    void open();
+  }, [router]);
 
   if (!can('PEDIDOS_VIEW')) {
     return (

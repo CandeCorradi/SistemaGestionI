@@ -136,7 +136,7 @@ export function NotificationsBell() {
   };
 
   return (
-    <div ref={rootRef} className="position-relative">
+    <div ref={rootRef} className="position-relative notification-root">
       <button
         type="button"
         className="btn btn-outline-secondary btn-sm position-relative"
@@ -159,8 +159,7 @@ export function NotificationsBell() {
 
       {open ? (
         <div
-          className="dropdown-menu dropdown-menu-end show shadow"
-          style={{ right: 0, left: 'auto', minWidth: '20rem' }}
+          className="dropdown-menu dropdown-menu-end show shadow notification-menu"
           role="menu"
         >
           <div className="d-flex justify-content-between align-items-center px-3 py-2 border-bottom">
@@ -185,7 +184,7 @@ export function NotificationsBell() {
           ) : items.length === 0 ? (
             <div className="px-3 py-3 small text-muted">Sin notificaciones.</div>
           ) : (
-            <div className="list-group list-group-flush" style={{ maxHeight: '18rem', overflowY: 'auto' }}>
+            <div className="list-group list-group-flush notification-list">
               {items.map((item) => {
                 const target = notificationHref(item, scope);
                 return (

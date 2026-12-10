@@ -1832,6 +1832,46 @@ code {
   color: var(--corradi-on-solid);
 }
 
+/* Menú de notificaciones: ancho de escritorio y panel de ancho completo en
+   móvil. En móvil se ancla al header (position: static del wrapper) para
+   aprovechar todo el ancho de la pantalla sin quedar cortado. */
+.notification-menu {
+  left: auto;
+  min-width: 20rem;
+  right: 0;
+}
+
+.notification-list {
+  max-height: 18rem;
+  overflow-y: auto;
+}
+
+@media (max-width: 767.98px) {
+  .notification-root {
+    position: static !important;
+  }
+
+  .notification-menu {
+    display: flex;
+    flex-direction: column;
+    left: 0.5rem;
+    max-height: calc(100vh - 10rem);
+    max-height: calc(100dvh - 10rem);
+    min-width: 0;
+    overflow: hidden;
+    right: 0.5rem;
+    top: calc(100% + 0.35rem);
+    width: auto;
+  }
+
+  .notification-list {
+    flex: 1 1 auto;
+    max-height: none;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+
 .alert {
   --bs-alert-border-radius: var(--corradi-radius);
   border: 1px solid transparent;

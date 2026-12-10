@@ -912,8 +912,9 @@ backend; the UI renders the same document returned by the API.
 The administrative dashboard (`GET /api/v1/dashboard`, api-spec §19)
 provides aggregated indicators organized in blocks:
 
-- **Orders** (`PEDIDOS_VIEW`): orders in progress by status, delivered and
-  cancelled during the current month;
+- **Orders** (`PEDIDOS_VIEW`): orders in progress by status, delivered
+  during the current month (including orders later marked as completed,
+  counted by `deliveryDate`) and cancelled during the current month;
 - **Quotes** (`PRESUPUESTOS_VIEW`): sent (awaiting response) and drafts,
   accepted/rejected during the current month;
 - **Sales** (`FACTURAS_VIEW` or `REPORTES_VIEW`): invoiced total and

@@ -193,10 +193,10 @@ export function PresupuestoFormModal({ open, quote, onClose, onSaved }: Presupue
           errors.description = 'Descripción obligatoria.';
         }
         if (line.unitPrice.trim() === '' || Number.isNaN(price) || price < 0) {
-          errors.unitPrice = 'Precio obligatorio.';
+          errors.unitPrice = 'Precio unitario obligatorio.';
         }
       } else if (line.unitPrice.trim() === '' || Number.isNaN(price) || price < 0) {
-        errors.unitPrice = 'Precio inválido.';
+        errors.unitPrice = 'Precio unitario inválido.';
       }
       if (line.discount.trim() !== '' && (Number.isNaN(discount) || discount < 0)) {
         errors.discount = 'Descuento inválido.';
@@ -349,7 +349,7 @@ export function PresupuestoFormModal({ open, quote, onClose, onSaved }: Presupue
                 <th style={{ minWidth: '12rem' }}>Producto / descripción</th>
                 <th style={{ minWidth: '11rem' }}>Descripción</th>
                 <th style={{ width: '5.5rem' }}>Cant.</th>
-                <th style={{ width: '7rem' }}>Precio</th>
+                <th style={{ width: '7rem' }}>Precio unitario</th>
                 <th style={{ width: '7rem' }}>Desc.</th>
                 <th style={{ width: '7rem' }} className="text-end">
                   Subtotal

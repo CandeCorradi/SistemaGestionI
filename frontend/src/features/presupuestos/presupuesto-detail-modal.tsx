@@ -239,7 +239,7 @@ export function PresupuestoDetailModal({
                 <tr className="small text-muted">
                   <th>Descripción</th>
                   <th className="text-center">Cant.</th>
-                  <th className="text-end">Precio</th>
+                  <th className="text-end">Precio unitario</th>
                   <th className="text-end">Descuento</th>
                   <th className="text-end">Subtotal</th>
                 </tr>

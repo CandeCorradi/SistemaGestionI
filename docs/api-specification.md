@@ -2723,7 +2723,10 @@ Example response:
 ```
 
 Monthly aggregates (`*Mes`) cover the current UTC calendar month.
-`404 Not Found` when the token has no active internal user.
+`entregadosMes` counts orders whose `deliveryDate` falls in the month and
+whose current status is `Entregado` or `Completado` (a completed order is
+still a delivery). `404 Not Found` when the token has no active internal
+user.
 
 ---
 

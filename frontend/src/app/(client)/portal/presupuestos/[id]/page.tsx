@@ -172,7 +172,7 @@ export default function PortalQuoteDetailPage() {
                   className: 'text-center',
                 },
                 {
-                  header: 'Precio',
+                  header: 'Precio unitario',
                   render: (row: Quote['items'][number]) => (
                     <span className="font-monospace">{formatMoney(row.unitPrice)}</span>
                   ),

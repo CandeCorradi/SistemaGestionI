@@ -36,7 +36,8 @@ public sealed class DashboardRepository : IDashboardRepository
         => _context.Pedidos
             .AsNoTracking()
             .CountAsync(p =>
-                p.Estado == EstadoPedido.Entregado
+                (p.Estado == EstadoPedido.Entregado
+                    || p.Estado == EstadoPedido.Completado)
                 && p.FechaEntrega >= desdeUtc
                 && p.FechaEntrega < hastaUtc,
                 cancellationToken);
